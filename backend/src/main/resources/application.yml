@@ -17,6 +17,25 @@ spring:
       url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
       timeout: 2s
       connect-timeout: 2s
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      group-id: ${METERLATCH_KAFKA_CONSUMER_GROUP:meterlatch-metering-v1}
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual
   flyway:
     enabled: true
     schemas: admission,metering
@@ -44,6 +63,9 @@ management:
         enabled: true
       show-details: never
       show-components: never
+  health:
+    kafka:
+      enabled: false
 
 meterlatch:
   feature: api_calls
@@ -60,6 +82,19 @@ meterlatch:
     rate-window-seconds: 60
   outbox:
     topic: usage.accepted.v1
+  kafka:
+    dlt-topic: usage.accepted.dlt.v1
+    consumer-group: meterlatch-metering-v1
+  relay:
+    enabled: true
+    batch-size: 20
+    poll-ms: 500
+    lease-seconds: 15
+    publish-timeout-ms: 5000
+    max-backoff-seconds: 30
+  reconciliation:
+    grace-seconds: 30
+    max-page-size: 100
 
 logging:
   pattern:

@@ -10,7 +10,10 @@ public record MeterLatchProperties(
         int minIdempotencyKeyLength,
         int maxIdempotencyKeyLength,
         LocalSeed localSeed,
-        Outbox outbox
+        Outbox outbox,
+        Kafka kafka,
+        Relay relay,
+        Reconciliation reconciliation
 ) {
     public record LocalSeed(
             boolean enabled,
@@ -23,5 +26,21 @@ public record MeterLatchProperties(
     }
 
     public record Outbox(String topic) {
+    }
+
+    public record Kafka(String dltTopic, String consumerGroup) {
+    }
+
+    public record Relay(
+            boolean enabled,
+            int batchSize,
+            long pollMs,
+            int leaseSeconds,
+            int publishTimeoutMs,
+            int maxBackoffSeconds
+    ) {
+    }
+
+    public record Reconciliation(int graceSeconds, int maxPageSize) {
     }
 }
