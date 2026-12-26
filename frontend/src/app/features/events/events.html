@@ -1,11 +1,29 @@
-<h1>Events</h1>
+<h1>Receipts</h1>
 <p class="lead">
-  Each accepted request creates one usage event. The quota is charged immediately; the event is
-  counted a moment later, after it travels through Kafka.
+  Every accepted request gets a receipt at once. A copy then travels to the bookkeeper, who writes
+  it down a moment later.
 </p>
 
 @if (!store.session()) {
   <app-no-session />
+} @else if (!detail.technical() && store.events(); as events) {
+  @if (events.length > 0) {
+    <ul class="receipts">
+      @for (event of events; track event.eventId) {
+        <li class="receipt">
+          <strong>{{ amount(event.units) }}</strong>
+          <span class="hint">{{ event.acceptedAt | date: 'mediumTime' }}</span>
+          <ol class="steps">
+            <li class="reached">Charged</li>
+            <li [class.reached]="event.publishedAt">Sent</li>
+            <li [class.reached]="event.processedAt">In the books</li>
+          </ol>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="card empty">No receipts yet. Play a story to create some.</p>
+  }
 } @else if (store.events(); as events) {
   <div class="filters">
     <div class="field">
@@ -113,5 +131,5 @@
     </p>
   }
 } @else {
-  <p role="status">Loading events…</p>
+  <p role="status">Loading receipts…</p>
 }

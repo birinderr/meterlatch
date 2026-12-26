@@ -9,17 +9,17 @@ export const routes: Routes = [
   },
   {
     path: 'lab',
-    title: 'Scenario lab | MeterLatch',
+    title: 'Stories | MeterLatch',
     loadComponent: () => import('./features/lab/lab').then((module) => module.Lab),
   },
   {
     path: 'events',
-    title: 'Events | MeterLatch',
+    title: 'Receipts | MeterLatch',
     loadComponent: () => import('./features/events/events').then((module) => module.Events),
   },
   {
     path: 'reconciliation',
-    title: 'Reconciliation | MeterLatch',
+    title: 'Check the books | MeterLatch',
     loadComponent: () =>
       import('./features/reconciliation/reconciliation').then(
         (module) => module.ReconciliationPage,

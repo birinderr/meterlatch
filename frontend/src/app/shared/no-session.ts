@@ -1,6 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DemoStore } from '../core/demo-store';
 
 /** Empty state for pages that need a session. */
 @Component({
@@ -8,20 +7,10 @@ import { DemoStore } from '../core/demo-store';
   imports: [RouterLink],
   template: `
     <section class="card empty">
-      <h2>No demo session yet</h2>
-      <p>
-        Start one to get your own temporary tenant. It needs no sign-up and is deleted after it
-        expires.
-      </p>
-      <div class="actions">
-        <button type="button" [disabled]="store.busy()" (click)="store.startLive('NORMAL')">
-          Start demo
-        </button>
-        <a routerLink="/lab">Choose a scenario</a>
-      </div>
+      <h2>Nothing here yet</h2>
+      <p>Play a story first, and what happened will show up here.</p>
+      <a class="button" routerLink="/lab">Choose a story</a>
     </section>
   `,
 })
-export class NoSession {
-  protected readonly store = inject(DemoStore);
-}
+export class NoSession {}

@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { DemoStore } from '../../core/demo-store';
+import { DetailMode } from '../../core/detail-mode';
 import { EventStatus } from '../../core/models';
+import { storyFor } from '../../core/stories';
 import { NoSession } from '../../shared/no-session';
 import { StatusBadge } from '../../shared/status-badge';
 
@@ -16,6 +18,7 @@ type StatusFilter = EventStatus | 'ALL';
 export class Events {
   private readonly router = inject(Router);
   protected readonly store = inject(DemoStore);
+  protected readonly detail = inject(DetailMode);
 
   /** Bound from the `event` query parameter, so a result row can link to its event. */
   readonly event = input<string>();
@@ -41,6 +44,11 @@ export class Events {
   protected readonly selected = computed(
     () => this.store.events()?.find((event) => event.eventId === this.selectedId()) ?? null,
   );
+
+  protected amount(units: number): string {
+    const session = this.store.session();
+    return session ? storyFor(session.scenario).amount(units) : `${units}`;
+  }
 
   protected setStatus(value: string): void {
     this.status.set(value as StatusFilter);

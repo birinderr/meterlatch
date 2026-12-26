@@ -7,8 +7,8 @@ import { DemoStore } from '../core/demo-store';
     @if (store.mode() === 'CONNECTING') {
       <div class="notice" role="status">
         <p>
-          <strong>Connecting to the live API.</strong> A sleeping free server can take a while to
-          wake up.
+          <strong>Waking up the live demo.</strong> The free server sleeps when nobody is visiting,
+          so this can take a while.
         </p>
         <button type="button" class="button-quiet" (click)="store.continueOffline()">
           Use the offline simulation instead

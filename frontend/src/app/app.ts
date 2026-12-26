@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DemoStore } from './core/demo-store';
-import { scenarioById } from './core/scenarios';
+import { DetailMode } from './core/detail-mode';
+import { storyFor } from './core/stories';
 import { ProblemNotice } from './shared/problem-notice';
 
 @Component({
@@ -12,9 +13,10 @@ import { ProblemNotice } from './shared/problem-notice';
 })
 export class App {
   protected readonly store = inject(DemoStore);
-  protected readonly scenarioTitle = computed(() => {
+  protected readonly detail = inject(DetailMode);
+  protected readonly storyName = computed(() => {
     const session = this.store.session();
-    return session ? scenarioById(session.scenario).title : '';
+    return session ? storyFor(session.scenario).name : '';
   });
   protected readonly modeLabel = computed(() => {
     switch (this.store.mode()) {
