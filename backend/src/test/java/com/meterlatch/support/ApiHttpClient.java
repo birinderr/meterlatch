@@ -29,11 +29,18 @@ public final class ApiHttpClient {
         return send("POST", apiKey, path, "");
     }
 
+    public AdmitHttpClient.HttpResult postJson(String apiKey, String path, String json) {
+        return send("POST", apiKey, path, json);
+    }
+
     private AdmitHttpClient.HttpResult send(String method, String apiKey, String path, String body) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create("http://localhost:" + port + path))
-                    .timeout(Duration.ofSeconds(15));
+                    .timeout(Duration.ofSeconds(30));
+            if (body != null && !body.isEmpty()) {
+                builder.header("Content-Type", "application/json");
+            }
             if (apiKey != null) {
                 builder.header("Authorization", "Bearer " + apiKey);
             }

@@ -19,6 +19,10 @@ meterlatch:
     max-backoff-seconds: 2
   reconciliation:
     grace-seconds: 2
+  demo:
+    enabled: true
+    max-sessions-per-hour: 1000
+    max-runs-per-day: 1000
 
 logging:
   level:
