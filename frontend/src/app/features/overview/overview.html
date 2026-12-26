@@ -1,0 +1,99 @@
+<section class="intro">
+  <h1>Count API usage without overcharging or losing events</h1>
+  <p class="lead">
+    MeterLatch enforces a hard monthly quota under concurrent traffic, limits short bursts, and
+    records usage that survives a message broker outage.
+  </p>
+  @if (!store.session()) {
+    <div class="actions">
+      <button type="button" class="button-large" [disabled]="store.busy()" (click)="start()">
+        Start demo
+      </button>
+      <a routerLink="/lab">Choose a scenario</a>
+    </div>
+    <p class="hint">
+      No sign-up. You get a temporary tenant, and the demo sends five requests to it.
+    </p>
+  }
+</section>
+
+@if (store.summary(); as summary) {
+  <section class="card" aria-labelledby="quota-heading">
+    <div class="card-head">
+      <h2 id="quota-heading">Monthly quota, {{ summary.period }}</h2>
+      <app-status-badge [status]="summary.reconciliationStatus" />
+    </div>
+    <progress
+      [value]="summary.acceptedUnits"
+      [max]="summary.quotaLimit"
+      [attr.aria-label]="quotaPercent() + '% of the quota used'"
+    ></progress>
+    <dl class="metrics">
+      <div>
+        <dt>Accepted</dt>
+        <dd>
+          {{ summary.acceptedUnits }} <small>of {{ summary.quotaLimit }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Remaining</dt>
+        <dd>{{ summary.remainingUnits }}</dd>
+      </div>
+      <div>
+        <dt>Recorded through Kafka</dt>
+        <dd>{{ summary.projectedUnits }}</dd>
+      </div>
+      <div>
+        <dt>Still catching up</dt>
+        <dd>{{ summary.pendingUnits }}</dd>
+      </div>
+      <div>
+        <dt>Rate limit</dt>
+        <dd>
+          {{ summary.rateLimit.requests }}
+          <small>requests per {{ summary.rateLimit.windowSeconds }}s</small>
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="latest-heading">
+    <div class="card-head">
+      <h2 id="latest-heading">Latest events</h2>
+      <a routerLink="/events">All events</a>
+    </div>
+    @if (latestEvents().length > 0) {
+      <ul class="event-list">
+        @for (event of latestEvents(); track event.eventId) {
+          <li>
+            <code>{{ event.eventId.slice(0, 8) }}</code>
+            <span>{{ event.units }} {{ event.units === 1 ? 'unit' : 'units' }}</span>
+            <span>{{ event.acceptedAt | date: 'mediumTime' }}</span>
+            <app-status-badge [status]="event.status" />
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="hint">
+        No accepted events yet. <a routerLink="/lab">Run a scenario</a> to create some.
+      </p>
+    }
+  </section>
+} @else if (store.session()) {
+  <p role="status">Loading usage…</p>
+}
+
+<section class="how" aria-labelledby="how-heading">
+  <h2 id="how-heading">How a request is handled</h2>
+  <ol>
+    <li><strong>Redis</strong> checks the short-term rate limit.</li>
+    <li>
+      <strong>PostgreSQL</strong> reserves quota, saves the receipt, and queues a usage event in one
+      transaction.
+    </li>
+    <li><strong>Kafka</strong> delivers the event. It can arrive twice, but it is counted once.</li>
+    <li>
+      <strong>Reconciliation</strong> compares both sides and can resend an event that went missing.
+    </li>
+  </ol>
+</section>

@@ -1,0 +1,117 @@
+<h1>Events</h1>
+<p class="lead">
+  Each accepted request creates one usage event. The quota is charged immediately; the event is
+  counted a moment later, after it travels through Kafka.
+</p>
+
+@if (!store.session()) {
+  <app-no-session />
+} @else if (store.events(); as events) {
+  <div class="filters">
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" #statusSelect [value]="status()" (change)="setStatus(statusSelect.value)">
+        @for (filter of filters; track filter.value) {
+          <option [value]="filter.value">{{ filter.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="search">Event ID starts with</label>
+      <input
+        id="search"
+        #searchInput
+        type="search"
+        autocomplete="off"
+        [value]="search()"
+        (input)="search.set(searchInput.value)"
+      />
+    </div>
+    <p class="hint" role="status">Showing {{ visible().length }} of {{ events.length }}</p>
+  </div>
+
+  @if (selected(); as event) {
+    <section class="card" aria-labelledby="detail-heading">
+      <div class="card-head">
+        <h2 id="detail-heading">Event details</h2>
+        <button type="button" class="button-quiet" (click)="close()">Close</button>
+      </div>
+      <p>
+        <code class="wrap">{{ event.eventId }}</code>
+      </p>
+      <ol class="timeline">
+        <li class="done">
+          <strong>Accepted</strong>
+          <span>{{ event.acceptedAt | date: 'mediumTime' }}, quota charged {{ event.units }}</span>
+        </li>
+        <li [class.done]="event.publishedAt">
+          <strong>Published to Kafka</strong>
+          <span
+            >{{ event.publishedAt ? (event.publishedAt | date: 'mediumTime') : 'Waiting' }},
+            {{ event.attempts }} {{ event.attempts === 1 ? 'attempt' : 'attempts' }}</span
+          >
+        </li>
+        <li [class.done]="event.processedAt">
+          <strong>Counted in the ledger</strong>
+          <span>{{
+            event.processedAt ? (event.processedAt | date: 'mediumTime') : 'Waiting'
+          }}</span>
+        </li>
+      </ol>
+    </section>
+  }
+
+  @if (visible().length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="number">Units</th>
+            <th scope="col" class="number">Attempts</th>
+            <th scope="col">Accepted</th>
+            <th scope="col">Counted</th>
+            <th scope="col"><span class="visually-hidden">Details</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (event of visible(); track event.eventId) {
+            <tr [class.row-selected]="event.eventId === selectedId()">
+              <td>
+                <code>{{ event.eventId.slice(0, 8) }}</code>
+              </td>
+              <td><app-status-badge [status]="event.status" /></td>
+              <td class="number">{{ event.units }}</td>
+              <td class="number">{{ event.attempts }}</td>
+              <td>{{ event.acceptedAt | date: 'mediumTime' }}</td>
+              <td>
+                {{ event.processedAt ? (event.processedAt | date: 'mediumTime') : 'Not yet' }}
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="button-quiet"
+                  [attr.aria-label]="'Details for event ' + event.eventId.slice(0, 8)"
+                  (click)="selectedId.set(event.eventId)"
+                >
+                  Details
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="card empty">
+      {{
+        events.length === 0
+          ? 'No events yet. Run a scenario to create some.'
+          : 'No events match these filters.'
+      }}
+    </p>
+  }
+} @else {
+  <p role="status">Loading events…</p>
+}

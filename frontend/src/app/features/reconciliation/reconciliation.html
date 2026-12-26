@@ -1,0 +1,112 @@
+<h1>Reconciliation</h1>
+<p class="lead">
+  Compares what was charged with what was recorded, and finds events that have not arrived.
+</p>
+
+@if (!store.session()) {
+  <app-no-session />
+} @else if (store.reconciliation(); as snapshot) {
+  <section class="card" aria-labelledby="totals-heading">
+    <div class="card-head">
+      <h2 id="totals-heading">Totals</h2>
+      <app-status-badge [status]="snapshot.status" data-testid="recon-status" />
+    </div>
+    <p role="status">{{ meaning() }}</p>
+    <dl class="metrics">
+      <div>
+        <dt>Quota counter</dt>
+        <dd>{{ snapshot.quotaUsedUnits }}</dd>
+      </div>
+      <div>
+        <dt>Accepted receipts</dt>
+        <dd>{{ snapshot.acceptedDecisionUnits }}</dd>
+      </div>
+      <div>
+        <dt>Usage ledger</dt>
+        <dd>
+          {{ snapshot.ledgerUnits }}
+          <small
+            >{{ snapshot.ledgerEvents }}
+            {{ snapshot.ledgerEvents === 1 ? 'event' : 'events' }}</small
+          >
+        </dd>
+      </div>
+      <div>
+        <dt>Usage total</dt>
+        <dd>
+          {{ snapshot.projectedUnits }}
+          <small
+            >{{ snapshot.projectedEvents }}
+            {{ snapshot.projectedEvents === 1 ? 'event' : 'events' }}</small
+          >
+        </dd>
+      </div>
+      <div>
+        <dt>Duplicates ignored</dt>
+        <dd>{{ snapshot.duplicateDeliveries }}</dd>
+      </div>
+    </dl>
+    <p class="hint">Checked at {{ snapshot.snapshotAt | date: 'mediumTime' }}</p>
+  </section>
+
+  <section aria-labelledby="missing-heading">
+    <h2 id="missing-heading">Events not counted yet</h2>
+    @if (snapshot.missingEvents.length > 0) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Event</th>
+              <th scope="col" class="number">Units</th>
+              <th scope="col">Age</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of snapshot.missingEvents; track event.eventId) {
+              <tr>
+                <td>
+                  <code>{{ event.eventId.slice(0, 8) }}</code>
+                </td>
+                <td class="number">{{ event.units }}</td>
+                <td>{{ event.ageSeconds }}s</td>
+                <td><app-status-badge [status]="event.overdue ? 'OVERDUE' : 'PENDING'" /></td>
+                <td>
+                  @if (canRelease()) {
+                    <button type="button" (click)="store.release(event.eventId)">
+                      Release event
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="button-quiet"
+                      (click)="store.replay(event.eventId)"
+                    >
+                      Replay event
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (canRelease()) {
+        <p class="hint">
+          The hold is a demo control on your own session. The event also releases itself after a
+          minute.
+        </p>
+      } @else {
+        <p class="hint">
+          Replay rebuilds the event from its original receipt. If it was only slow, it is still
+          counted once.
+        </p>
+      }
+    } @else {
+      <p class="card empty">Nothing is missing.</p>
+    }
+  </section>
+} @else {
+  <p role="status">Loading totals…</p>
+}

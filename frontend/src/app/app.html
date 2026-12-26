@@ -1,0 +1,66 @@
+<a class="skip-link" href="#main" (click)="main.focus(); $event.preventDefault()"
+  >Skip to content</a
+>
+
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" routerLink="/">MeterLatch</a>
+    <nav aria-label="Main">
+      <a
+        routerLink="/"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >Overview</a
+      >
+      <a routerLink="/lab" routerLinkActive="active" ariaCurrentWhenActive="page">Scenario lab</a>
+      <a routerLink="/events" routerLinkActive="active" ariaCurrentWhenActive="page">Events</a>
+      <a routerLink="/reconciliation" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >Reconciliation</a
+      >
+    </nav>
+    <span
+      class="mode"
+      [class.mode-live]="store.mode() === 'LIVE'"
+      [class.mode-offline]="store.mode() === 'OFFLINE'"
+      data-testid="mode"
+    >
+      {{ modeLabel() }}
+    </span>
+  </div>
+</header>
+
+@if (store.mode() === 'OFFLINE') {
+  <div class="offline-banner" role="status" data-testid="offline-banner">
+    <p>
+      <strong>Offline simulation.</strong> These numbers are made in your browser. PostgreSQL, Redis
+      and Kafka are not being used.
+    </p>
+    <button type="button" class="button-quiet" (click)="store.retryLive()">Retry live</button>
+  </div>
+}
+
+<main #main id="main" tabindex="-1">
+  @if (store.session(); as session) {
+    <div class="session-bar">
+      <span
+        ><strong>{{ scenarioTitle() }}</strong></span
+      >
+      <span
+        >{{ session.runsRemaining }} {{ session.runsRemaining === 1 ? 'run' : 'runs' }} left</span
+      >
+      <span>Expires {{ session.expiresAt | date: 'shortTime' }}</span>
+      <span class="session-status" aria-live="polite">
+        @if (store.stale()) {
+          Last refresh failed; numbers may be old
+        } @else if (store.polling()) {
+          Updating
+        }
+      </span>
+      <button type="button" class="button-quiet" (click)="store.refresh()">Refresh</button>
+      <button type="button" class="button-quiet" (click)="store.end()">End session</button>
+    </div>
+  }
+  <app-problem-notice />
+  <router-outlet />
+</main>
