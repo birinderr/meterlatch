@@ -19,6 +19,8 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- A build that finds no tests must not look like a passing build. -->
+        <failIfNoTests>true</failIfNoTests>
         <maven.compiler.release>21</maven.compiler.release>
     </properties>
 
