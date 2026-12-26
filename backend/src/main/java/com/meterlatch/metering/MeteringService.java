@@ -47,6 +47,9 @@ public class MeteringService {
         Instant acceptedAt = Instant.parse(event.acceptedAt());
         Instant processedAt = clock.instant();
 
+        if (!tenantAcceptsEvents(tenantId, eventId, processedAt)) {
+            return;
+        }
         boolean inserted = ledgerRepository.insertIfAbsent(
                 eventId,
                 tenantId,
@@ -64,5 +67,16 @@ public class MeteringService {
         commitGuard.afterLedgerInserted();
         projectionRepository.increment(tenantId, event.feature(), periodStart, event.units(), processedAt);
         log.info("Projected usage eventId={} units={}", eventId, event.units());
+    }
+
+    /** Late events must not add rows to an expired demo tenant or recreate a deleted one. */
+    private boolean tenantAcceptsEvents(UUID tenantId, UUID eventId, Instant now) {
+        UsageLedgerRepository.TenantLifetime tenant = ledgerRepository.lockTenant(tenantId)
+                .orElseThrow(() -> new InvalidUsageEventException("Usage event tenant does not exist"));
+        if (tenant.expired(now)) {
+            log.info("Ignored late usage event for expired demo tenantId={} eventId={}", tenantId, eventId);
+            return false;
+        }
+        return true;
     }
 }

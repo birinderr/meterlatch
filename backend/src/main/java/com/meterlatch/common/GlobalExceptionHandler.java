@@ -14,6 +14,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -34,6 +35,11 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ApiError> handleInvalid(Exception ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ErrorCodes.INVALID_REQUEST, "Request is invalid", request, null, null);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, "Resource was not found", request, null, null);
     }
 
     @ExceptionHandler(DataAccessException.class)

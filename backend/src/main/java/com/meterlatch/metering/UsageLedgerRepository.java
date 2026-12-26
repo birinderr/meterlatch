@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -42,5 +43,25 @@ public class UsageLedgerRepository {
                 .param("processedAt", Timestamp.from(processedAt))
                 .update();
         return updated == 1;
+    }
+
+    /** The key-share lock blocks demo cleanup until this event's transaction finishes. */
+    public Optional<TenantLifetime> lockTenant(UUID tenantId) {
+        return jdbcClient.sql("""
+                        SELECT demo_expires_at
+                        FROM admission.tenants
+                        WHERE id = :tenantId
+                        FOR KEY SHARE
+                        """)
+                .param("tenantId", tenantId)
+                .query((rs, rowNum) -> new TenantLifetime(rs.getTimestamp("demo_expires_at")))
+                .optional();
+    }
+
+    public record TenantLifetime(Timestamp demoExpiresAt) {
+
+        boolean expired(Instant now) {
+            return demoExpiresAt != null && !now.isBefore(demoExpiresAt.toInstant());
+        }
     }
 }

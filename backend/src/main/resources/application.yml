@@ -97,6 +97,23 @@ meterlatch:
   reconciliation:
     grace-seconds: 30
     max-page-size: 100
+  cors:
+    allowed-origins: ${METERLATCH_ALLOWED_ORIGINS:http://localhost:4200}
+  demo:
+    enabled: false
+    session-ttl-minutes: 30
+    max-active-sessions: 50
+    max-sessions-per-hour: 60
+    max-runs-per-session: 5
+    max-runs-per-day: 300
+    max-concurrent-runs: 2
+    burst-threads: 6
+    run-timeout-seconds: 20
+    run-lease-seconds: 60
+    defer-seconds: 60
+    cleanup-ms: 60000
+    cleanup-grace-minutes: 5
+    cleanup-batch-size: 20
 
 logging:
   pattern:

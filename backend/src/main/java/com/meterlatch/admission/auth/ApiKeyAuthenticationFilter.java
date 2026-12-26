@@ -23,6 +23,7 @@ import java.util.Optional;
 @Component
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
+    static final String DEMO_SESSIONS_PATH = "/api/v1/demo/sessions";
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final ApiKeyHasher hasher;
@@ -45,7 +46,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.startsWith("/actuator/health");
+        return path.startsWith("/actuator/health")
+                || ("POST".equals(request.getMethod()) && DEMO_SESSIONS_PATH.equals(path));
     }
 
     @Override
@@ -75,7 +77,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 tenant.get(),
                 null,
-                AuthorityUtils.createAuthorityList("ROLE_TENANT")
+                AuthorityUtils.createAuthorityList(tenant.get().demo() ? "ROLE_DEMO" : "ROLE_TENANT")
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
         filterChain.doFilter(request, response);

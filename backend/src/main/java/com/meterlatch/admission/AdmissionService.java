@@ -67,6 +67,17 @@ public class AdmissionService {
     }
 
     public AdmissionResult admit(TenantPrincipal tenant, String idempotencyKey, AdmitRequest request, String requestId) {
+        return admit(tenant, idempotencyKey, request, requestId, Duration.ZERO);
+    }
+
+    /** A positive {@code publishDelay} holds the event in the outbox; the quota decision is unaffected. */
+    public AdmissionResult admit(
+            TenantPrincipal tenant,
+            String idempotencyKey,
+            AdmitRequest request,
+            String requestId,
+            Duration publishDelay
+    ) {
         validate(idempotencyKey, request);
         String fingerprint = RequestFingerprint.of(request.feature(), request.units());
 
@@ -82,7 +93,7 @@ public class AdmissionService {
 
         try {
             AdmissionResult committed = transactionTemplate.execute(status ->
-                    admitInTransaction(tenant, idempotencyKey, request, fingerprint, requestId)
+                    admitInTransaction(tenant, idempotencyKey, request, fingerprint, requestId, publishDelay)
             );
             if (committed == null) {
                 throw uncertain();
@@ -147,7 +158,8 @@ public class AdmissionService {
             String idempotencyKey,
             AdmitRequest request,
             String fingerprint,
-            String requestId
+            String requestId,
+            Duration publishDelay
     ) {
         // PostgreSQL keeps microseconds; truncating lets a replay rebuild acceptedAt exactly.
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
@@ -196,7 +208,7 @@ public class AdmissionService {
         }
 
         commitGuard.afterQuotaReserved();
-        return accept(tenant, decisionId, request, period, consumed.get(), now);
+        return accept(tenant, decisionId, request, period, consumed.get(), now, publishDelay);
     }
 
     private AdmissionResult accept(
@@ -205,7 +217,8 @@ public class AdmissionService {
             AdmitRequest request,
             BillingPeriod period,
             QuotaBucket bucket,
-            Instant now
+            Instant now,
+            Duration publishDelay
     ) {
         UUID eventId = UUID.randomUUID();
         AdmitResponse response = new AdmitResponse(
@@ -239,7 +252,8 @@ public class AdmissionService {
                 properties.outbox().topic(),
                 tenant.tenantId().toString(),
                 writeJson(event),
-                now
+                now,
+                now.plus(publishDelay)
         );
         log.info("Accepted usage tenantId={} eventId={} units={}", tenant.tenantId(), eventId, request.units());
         return AdmissionResult.accepted(response, false);

@@ -1,6 +1,8 @@
 meterlatch:
   local-seed:
     enabled: true
+  demo:
+    enabled: true
 
 logging:
   level:

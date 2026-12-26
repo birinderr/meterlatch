@@ -9,6 +9,10 @@ public record TenantPrincipal(
         boolean active,
         Instant demoExpiresAt
 ) {
+    public boolean demo() {
+        return demoExpiresAt != null;
+    }
+
     public boolean expired(Instant now) {
         return demoExpiresAt != null && !now.isBefore(demoExpiresAt);
     }

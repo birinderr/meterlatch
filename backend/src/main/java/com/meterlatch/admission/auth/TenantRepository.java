@@ -45,6 +45,19 @@ public class TenantRepository {
                 .update();
     }
 
+    public void insertDemo(UUID id, String name, String tokenHash, Instant createdAt, Instant expiresAt) {
+        jdbcClient.sql("""
+                        INSERT INTO admission.tenants (id, name, api_key_hash, created_at, active, demo_expires_at)
+                        VALUES (:id, :name, :hash, :createdAt, TRUE, :expiresAt)
+                        """)
+                .param("id", id)
+                .param("name", name)
+                .param("hash", tokenHash)
+                .param("createdAt", Timestamp.from(createdAt))
+                .param("expiresAt", Timestamp.from(expiresAt))
+                .update();
+    }
+
     private static Instant toInstant(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
     }
