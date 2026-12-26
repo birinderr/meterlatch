@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -17,6 +18,9 @@ public abstract class PostgresIntegrationTest {
     @ServiceConnection(name = "redis")
     public static final GenericContainer<?> REDIS = startRedis();
 
+    @ServiceConnection
+    public static final KafkaContainer KAFKA = startKafka();
+
     private static PostgreSQLContainer startPostgres() {
         PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12");
         postgres.start();
@@ -28,5 +32,11 @@ public abstract class PostgresIntegrationTest {
                 .withExposedPorts(6379);
         redis.start();
         return redis;
+    }
+
+    private static KafkaContainer startKafka() {
+        KafkaContainer kafka = new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
+        kafka.start();
+        return kafka;
     }
 }

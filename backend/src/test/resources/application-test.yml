@@ -5,12 +5,19 @@ spring:
     hikari:
       maximum-pool-size: 30
       connection-timeout: 10000
+  kafka:
+    admin:
+      fail-fast: false
 
 meterlatch:
   local-seed:
     enabled: false
+  relay:
+    poll-ms: 200
+    lease-seconds: 10
+  reconciliation:
+    grace-seconds: 2
 
 logging:
   level:
     com.meterlatch: WARN
-
