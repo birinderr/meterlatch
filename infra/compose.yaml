@@ -1,0 +1,24 @@
+name: meterlatch
+
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: meterlatch-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-meterlatch}
+      POSTGRES_USER: ${POSTGRES_USER:-meterlatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-meterlatch}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - meterlatch-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-meterlatch} -d ${POSTGRES_DB:-meterlatch}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  meterlatch-postgres-data:
