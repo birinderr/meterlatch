@@ -24,6 +24,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/usage/admit").hasRole("TENANT")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/usage/**").hasRole("TENANT")
+                        .requestMatchers("/api/v1/reconciliation", "/api/v1/reconciliation/**").hasRole("TENANT")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

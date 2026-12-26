@@ -9,6 +9,7 @@ public final class ErrorCodes {
     public static final String RATE_LIMITED = "RATE_LIMITED";
     public static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
     public static final String DEPENDENCY_UNAVAILABLE = "DEPENDENCY_UNAVAILABLE";
+    public static final String NOT_FOUND = "NOT_FOUND";
 
     private ErrorCodes() {
     }
