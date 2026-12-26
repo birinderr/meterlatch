@@ -1,0 +1,370 @@
+/* Home */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(0rem, 3vw, 2.5rem) 0 clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.hero h1 {
+  margin-bottom: 1.25rem;
+  font-size: clamp(2.25rem, 5.2vw, 4rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.hero h1 span {
+  display: block;
+}
+
+.hero .lead {
+  margin-bottom: 2rem;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+}
+
+.story-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-list li {
+  grid-column: span 2;
+}
+
+.story-list li:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+
+.story-list a {
+  display: grid;
+  gap: 0.375rem;
+  height: 100%;
+  align-content: start;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  text-decoration: none;
+  transition:
+    border-color 200ms,
+    transform 200ms,
+    box-shadow 200ms;
+}
+
+.story-list a:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 40px rgb(255 184 77 / 14%);
+  transform: translateY(-3px);
+}
+
+.story-list strong {
+  margin-top: 0.5rem;
+  color: var(--ink);
+  font-size: 1.1875rem;
+}
+
+.story-list app-story-icon {
+  color: var(--accent);
+}
+
+.journey {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.journey li {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  padding-top: 1rem;
+  border-top: 2px solid var(--accent-2);
+  color: var(--muted);
+  counter-increment: step;
+}
+
+.journey strong {
+  color: var(--ink);
+}
+
+.journey strong::before {
+  content: counter(step) '. ';
+}
+
+.technical-note {
+  margin-top: 0.25rem;
+  color: var(--accent-2);
+  font-size: 0.9375rem;
+}
+
+/* Stories */
+
+.story-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 1.5rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.story-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.story-tab:hover {
+  color: var(--ink);
+}
+
+.story-tab-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 28px rgb(255 184 77 / 18%);
+  color: var(--ink);
+}
+
+.story-tab-selected app-story-icon {
+  color: var(--accent);
+}
+
+.story-tab:has(:focus-visible) {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+}
+
+.chapter {
+  display: grid;
+  grid-template:
+    'text stage' auto
+    'form stage' 1fr / minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.5rem 2.5rem;
+}
+
+.chapter-text {
+  grid-area: text;
+}
+
+.chapter-text h2 {
+  margin-bottom: 1rem;
+  font-size: clamp(1.625rem, 3.5vw, 2.25rem);
+}
+
+.chapter-form {
+  grid-area: form;
+}
+
+.eyebrow {
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stage {
+  grid-area: stage;
+  align-self: start;
+  padding: 1.75rem 1.25rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+  background: linear-gradient(#141b2f, #0c101d);
+  box-shadow: 0 2rem 5rem rgb(0 0 0 / 40%);
+}
+
+.scene-count {
+  margin-bottom: 1.25rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.scene-count strong {
+  color: var(--ink);
+  font-size: 1.375rem;
+}
+
+.stage-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.ending {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2.5rem;
+  padding: 1.75rem;
+  border: 1px solid var(--accent);
+  border-radius: calc(var(--radius) * 1.5);
+  background: rgb(255 184 77 / 6%);
+  animation: rise 500ms ease-out;
+}
+
+.ending .actions {
+  grid-column: 1 / -1;
+}
+
+.telling {
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+/* Receipts and books */
+
+.receipts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-top: 3px dashed #48536f;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+}
+
+.receipt > strong {
+  font-size: 1.1875rem;
+}
+
+.steps {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  padding-top: 0.375rem;
+  border-top: 3px solid #2f3a56;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.steps .reached {
+  border-top-color: var(--good);
+  color: var(--ink);
+}
+
+.balance {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0 1.5rem;
+  text-align: center;
+}
+
+.balance p {
+  display: grid;
+  margin: 0;
+  color: var(--muted);
+}
+
+.balance strong {
+  color: var(--ink);
+  font-size: clamp(1.625rem, 6vw, 3rem);
+  line-height: 1.2;
+}
+
+.balance-sign {
+  color: var(--wait);
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.balance-even .balance-sign {
+  color: var(--good);
+}
+
+.balance-verdict {
+  margin-bottom: 1.5rem;
+  font-size: 1.1875rem;
+  text-align: center;
+}
+
+.missing {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.missing li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+}
+
+.missing p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.event-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-list li {
+  display: grid;
+  grid-template-columns: 6rem 5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
