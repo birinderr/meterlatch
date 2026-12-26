@@ -2,15 +2,15 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Phase 1 — foundation and synchronous admission against PostgreSQL.
+**Current status:** Phase 2 — Redis fixed-window rate limiting on top of PostgreSQL admission.
 
-PostgreSQL is authoritative for the hard monthly quota. Redis rate limiting, Kafka projection, reconciliation, and the Angular demo come in later phases.
+PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka projection, reconciliation, and the Angular demo come in later phases.
 
 ## Prerequisites
 
 - Java 21
 - Docker
-- Maven 3.9+ (or the included wrapper after it is generated)
+- Maven 3.9+ (or the included wrapper)
 
 ## Local start
 
@@ -26,7 +26,7 @@ Health: [http://localhost:8080/actuator/health](http://localhost:8080/actuator/h
 
 ### Admit one unit
 
-The local profile seeds a synthetic DocumentAPI tenant. The API key is the local-only value in `.env.example`.
+The local profile seeds a synthetic DocumentAPI tenant. The API key is the local-only value in `.env.example`. The seeded plan allows 20 requests per 60-second window and 100 monthly units.
 
 ```bash
 curl -sS -D - \
@@ -37,7 +37,7 @@ curl -sS -D - \
   -d '{"feature":"api_calls","units":1}'
 ```
 
-Replay the same `Idempotency-Key` to receive the original receipt with `Idempotency-Replayed: true`.
+Replay the same `Idempotency-Key` to receive the original receipt with `Idempotency-Replayed: true`. Exact replays do not consume another rate-limit token.
 
 ## Tests
 
@@ -47,10 +47,12 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebr
 ./mvnw verify
 ```
 
-Phase 1 integration tests use Testcontainers and require a running Docker daemon.
+Integration tests use Testcontainers for PostgreSQL and Redis and require a running Docker daemon.
 
 ## Design notes for this phase
 
 - Hard quota updates use one conditional SQL statement, so concurrent requests cannot push `used_units` above `quota_limit`.
-- Idempotency is bound to `(tenant_id, idempotency_key)` plus a request fingerprint of feature and units.
-- An accepted decision and its canonical outbox row are written in the same database transaction. Kafka publishing is not part of Phase 1.
+- Rate limiting is a Redis Lua **fixed window**, not a token bucket. A fixed window is simpler and atomic, but a client can burst at a window boundary.
+- Rate limits count requests, not units. They are separate from monthly `used_units`.
+- If Redis is unavailable, new admissions fail closed with `503`. Committed idempotent replays still succeed from PostgreSQL.
+- Rate-limit tokens are not exactly-once. Competing attempts may consume a token even if they later replay or fail quota. The hard quota remains the durable accounting boundary.
