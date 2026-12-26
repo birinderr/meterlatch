@@ -36,12 +36,22 @@ public class AdmissionFixture {
     }
 
     public SeededTenant createTenant(String name, String rawApiKey, int monthlyLimit) {
+        return createTenant(name, rawApiKey, monthlyLimit, 10_000, 60);
+    }
+
+    public SeededTenant createTenant(
+            String name,
+            String rawApiKey,
+            int monthlyLimit,
+            int rateLimit,
+            int rateWindowSeconds
+    ) {
         UUID tenantId = UUID.randomUUID();
         tenantRepository.insert(tenantId, name, hasher.hash(rawApiKey), clock.instant());
         String planName = "plan-" + tenantId;
         UUID planId = UUID.randomUUID();
-        planRepository.insertPlan(planId, planName, monthlyLimit, 10_000, 60);
-        PlanSnapshot snapshot = new PlanSnapshot(monthlyLimit, 10_000, 60);
+        planRepository.insertPlan(planId, planName, monthlyLimit, rateLimit, rateWindowSeconds);
+        PlanSnapshot snapshot = new PlanSnapshot(monthlyLimit, rateLimit, rateWindowSeconds);
         Instant now = clock.instant();
         BillingPeriod current = BillingPeriod.containing(now);
         BillingPeriod next = BillingPeriod.containing(current.end());

@@ -43,14 +43,15 @@ public final class AdmitHttpClient {
             return new HttpResult(
                     response.statusCode(),
                     response.body(),
-                    response.headers().firstValue("Idempotency-Replayed").orElse(null)
+                    response.headers().firstValue("Idempotency-Replayed").orElse(null),
+                    response.headers().firstValue("Retry-After").orElse(null)
             );
         } catch (Exception ex) {
             throw new IllegalStateException("Admission HTTP call failed", ex);
         }
     }
 
-    public record HttpResult(int status, String body, String replayedHeader) {
+    public record HttpResult(int status, String body, String replayedHeader, String retryAfterHeader) {
         public <T> T as(ObjectMapper mapper, Class<T> type) {
             return mapper.readValue(body, type);
         }
