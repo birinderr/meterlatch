@@ -12,6 +12,11 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 5000
+  data:
+    redis:
+      url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+      connect-timeout: 2s
   flyway:
     enabled: true
     schemas: admission,metering
