@@ -26,6 +26,8 @@ spring:
       properties:
         enable.idempotence: true
         linger.ms: 5
+        # send() blocks this long when the broker is unreachable; keep it under the relay lease.
+        max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 10000
     consumer:
