@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: meterlatch
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/meterlatch}
+    username: ${SPRING_DATASOURCE_USERNAME:meterlatch}
+    password: ${SPRING_DATASOURCE_PASSWORD:meterlatch}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    schemas: admission,metering
+    default-schema: admission
+    create-schemas: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+
+meterlatch:
+  feature: api_calls
+  min-units: 1
+  max-units: 100
+  min-idempotency-key-length: 8
+  max-idempotency-key-length: 128
+  local-seed:
+    enabled: false
+    tenant-name: DocumentAPI
+    api-key: ${METERLATCH_LOCAL_SEED_API_KEY:ml_local_documentapi_demo_key_not_for_prod}
+    monthly-limit: 100
+    rate-limit: 20
+    rate-window-seconds: 60
+  outbox:
+    topic: usage.accepted.v1
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{requestId:-}]"

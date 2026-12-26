@@ -1,0 +1,7 @@
+meterlatch:
+  local-seed:
+    enabled: true
+
+logging:
+  level:
+    com.meterlatch: INFO
