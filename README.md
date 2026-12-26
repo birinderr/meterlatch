@@ -2,7 +2,7 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Phase 4 — Angular demo with isolated guest sessions.
+**Current status:** Phase 5 — guest demo told through everyday stories.
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
 
@@ -40,10 +40,20 @@ Open [http://localhost:4200](http://localhost:4200). The API allows browser requ
 
 | Screen | What it shows |
 | --- | --- |
-| Overview | Quota, recorded usage, and the latest events |
-| Scenario lab | Normal use, quota under load, safe retries, rate limiting, and a delayed event |
-| Events | Each event from accepted, to published, to counted |
-| Reconciliation | Charged and recorded totals, missing events, and release or replay |
+| Home | What MeterLatch does, in plain words, and the five stories |
+| Stories | One everyday story per scenario, listed below |
+| Receipts | Each accepted request from charged, to sent, to counted |
+| Check the books | Charged and recorded totals, missing events, and release or replay |
+
+| Story | What it demonstrates |
+| --- | --- |
+| Concert tickets | Hard quota under concurrent load |
+| Paying twice | Idempotent retries and key conflicts |
+| The busy café | Short-window rate limiting |
+| The lost parcel | A delayed event, reconciliation, and repair |
+| Your phone plan | Normal metering |
+
+The animation replays the results returned by the API, one at a time and in request order. It is slowed down on purpose, and the page shows how long the run really took. Visitors who prefer reduced motion see the result at once. Turn on **Technical details** in the header for HTTP statuses, event IDs, and the raw totals.
 
 If the API cannot be reached, the app says so and offers an **offline simulation**. It runs only in the browser, is labelled on every screen, never starts by itself, and does not demonstrate PostgreSQL, Redis, or Kafka.
 
