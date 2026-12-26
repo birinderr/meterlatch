@@ -62,20 +62,26 @@ class KafkaUnavailableIT extends PostgresIntegrationTest {
         assertThat(admitted.status()).isEqualTo(200);
         assertThat(fixture.counts(tenant.tenantId()).usedUnits()).isEqualTo(1);
 
-        Integer pending = jdbcClient.sql("""
-                        SELECT COUNT(*)
-                        FROM admission.outbox
-                        WHERE tenant_id = :tenantId
-                          AND state IN ('PENDING', 'LEASED')
-                        """)
-                .param("tenantId", tenant.tenantId())
-                .query(Integer.class)
-                .single();
+        // Recovery only means something once a publish has really failed and been rescheduled.
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            Integer rescheduled = jdbcClient.sql("""
+                            SELECT COUNT(*)
+                            FROM admission.outbox
+                            WHERE tenant_id = :tenantId
+                              AND state = 'PENDING'
+                              AND attempts >= 1
+                              AND error_summary IS NOT NULL
+                              AND lease_token IS NULL
+                            """)
+                    .param("tenantId", tenant.tenantId())
+                    .query(Integer.class)
+                    .single();
+            assertThat(rescheduled).isEqualTo(1);
+        });
         Integer ledger = jdbcClient.sql("SELECT COUNT(*) FROM metering.usage_ledger WHERE tenant_id = :tenantId")
                 .param("tenantId", tenant.tenantId())
                 .query(Integer.class)
                 .single();
-        assertThat(pending).isEqualTo(1);
         assertThat(ledger).isZero();
 
         unpauseKafka();

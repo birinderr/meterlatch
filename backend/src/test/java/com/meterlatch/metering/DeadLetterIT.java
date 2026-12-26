@@ -9,7 +9,9 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.KafkaHeaders;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
@@ -40,6 +42,10 @@ class DeadLetterIT extends PostgresIntegrationTest {
             ConsumerRecord<String, String> match = pollForPayload(consumer, payload);
             assertThat(match).isNotNull();
             assertThat(match.value()).isEqualTo(payload);
+            assertThat(new String(
+                    match.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN).value(),
+                    StandardCharsets.UTF_8
+            )).isEqualTo(InvalidUsageEventException.class.getName());
         }
     }
 
