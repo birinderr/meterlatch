@@ -1,46 +1,78 @@
-<h1>Scenario lab</h1>
+<h1>Five everyday stories</h1>
 <p class="lead" data-testid="source">
-  Pick a scenario and run it.
   @if (store.mode() === 'OFFLINE') {
-    Results are simulated in your browser.
+    Pick one and press the button. Everything you see is simulated in your browser.
   } @else {
-    Results are what the backend returned.
+    Pick one and press the button. A real system decides what happens, and you watch the result.
   }
 </p>
 
-<div class="lab">
-  <fieldset class="scenario-list" [disabled]="store.busy()">
-    <legend>Scenario</legend>
-    @for (scenario of scenarios; track scenario.id) {
-      <label class="scenario" [class.scenario-selected]="scenario.id === selected().id">
-        <input
-          type="radio"
-          name="scenario"
-          [value]="scenario.id"
-          [checked]="scenario.id === selected().id"
-          (change)="select(scenario.id)"
-        />
-        <span>
-          <strong>{{ scenario.title }}</strong>
-          <span class="hint">{{ scenario.description }}</span>
-        </span>
-      </label>
+<fieldset #picker class="story-picker" [disabled]="store.busy()">
+  <legend class="visually-hidden">Story</legend>
+  @for (item of stories; track item.id) {
+    <label class="story-tab" [class.story-tab-selected]="item.id === selectedId()">
+      <input
+        type="radio"
+        class="visually-hidden"
+        name="story"
+        [value]="item.id"
+        [checked]="item.id === selectedId()"
+        (change)="selectedId.set(item.id)"
+      />
+      <app-story-icon [story]="item.id" />
+      <span>{{ item.name }}</span>
+    </label>
+  }
+</fieldset>
+
+<section class="chapter" aria-labelledby="chapter-heading">
+  <div class="chapter-text">
+    <p class="eyebrow">Story {{ chapterNumber() }} of {{ stories.length }}</p>
+    <h2 id="chapter-heading">{{ chapter().question }}</h2>
+    <p>{{ chapter().problem }}</p>
+  </div>
+
+  <div #stage class="stage">
+    @switch (selectedId()) {
+      @case ('QUOTA') {
+        <app-concert-scene [seats]="selected().quotaLimit" [taken]="used()" [people]="people()" />
+      }
+      @case ('IDEMPOTENCY') {
+        <app-checkout-scene [shown]="shown()" />
+      }
+      @case ('RATE_LIMIT') {
+        <app-cafe-scene [slots]="selected().rateLimit.requests" [people]="people()" />
+      }
+      @case ('DELAYED') {
+        <app-parcel-scene [event]="parcel()" (release)="store.release(parcel()!.eventId)" />
+      }
+      @case ('NORMAL') {
+        <app-phone-scene [used]="used()" [limit]="selected().quotaLimit" />
+      }
     }
-  </fieldset>
+    @if (run(); as result) {
+      <p class="stage-note">
+        @if (!playback.done()) {
+          <button type="button" class="button-quiet" (click)="playback.finish()">
+            Skip to the end
+          </button>
+        } @else if (result.durationMs !== null && result.scenario === 'DELAYED') {
+          This one moves in real time.
+        } @else if (result.durationMs !== null) {
+          Slowed down so you can follow it. It really took
+          {{ realSeconds(result.durationMs) }}.
+        } @else {
+          Simulated in your browser, so there is no real timing.
+        }
+      </p>
+    }
+  </div>
 
-  <form class="card" [formGroup]="form" (ngSubmit)="submit()">
-    <h2>{{ selected().title }}</h2>
-    <p>{{ selected().proves }}</p>
-    <p class="hint">
-      Quota {{ selected().quotaLimit }} units. Rate limit
-      {{ selected().rateLimit.requests }} requests per
-      {{ selected().rateLimit.windowSeconds }} seconds.
-    </p>
-
+  <form class="chapter-form" [formGroup]="form" (ngSubmit)="submit(stage)">
     <div class="fields">
       @if (!fixedRequests()) {
         <div class="field">
-          <label for="requests">Requests</label>
+          <label for="requests">{{ chapter().requestsLabel }}</label>
           <input
             id="requests"
             type="number"
@@ -52,12 +84,12 @@
             [attr.aria-invalid]="form.controls.requests.invalid"
           />
           <small id="requests-help" [class.field-error]="form.controls.requests.invalid"
-            >Whole number, 1 to {{ selected().maxRequests }}</small
+            >1 to {{ selected().maxRequests }}</small
           >
         </div>
       }
       <div class="field">
-        <label for="units">Units per request</label>
+        <label for="units">{{ chapter().unitsLabel }}</label>
         <input
           id="units"
           type="number"
@@ -69,41 +101,64 @@
           [attr.aria-invalid]="form.controls.units.invalid"
         />
         <small id="units-help" [class.field-error]="form.controls.units.invalid"
-          >Whole number, 1 to {{ selected().maxUnits }}</small
+          >1 to {{ selected().maxUnits }}</small
         >
       </div>
     </div>
-
-    <button type="submit" [disabled]="store.busy() || form.invalid">
-      @if (store.running()) {
-        Running…
-      } @else if (needsNewSession()) {
-        Start a session and run
+    <button type="submit" class="button-large" [disabled]="store.busy() || form.invalid">
+      @if (store.busy()) {
+        Working…
+      } @else if (run() && !needsNewSession()) {
+        Do it again
       } @else {
-        Run again
+        {{ chapter().action }}
       }
     </button>
     @if (store.session() && needsNewSession()) {
-      <p class="hint">
-        This scenario has its own limits, so it starts a fresh session and clears the current
-        numbers.
-      </p>
+      <p class="hint">This starts fresh and clears what you did before.</p>
     }
   </form>
-</div>
+</section>
 
-@if (run(); as run) {
+@if (run() && playback.done()) {
+  <section class="ending" aria-labelledby="ending-heading">
+    <div>
+      <h2 id="ending-heading">What happened</h2>
+      <p class="telling" role="status" data-testid="telling">{{ telling() }}</p>
+      @if (retrySeconds() > 0) {
+        <p class="notice">The counter opens again in {{ retrySeconds() }}s.</p>
+      }
+    </div>
+    <div>
+      <h2>Why it matters</h2>
+      <p>{{ chapter().lesson }}</p>
+      <p class="hint">Where you meet this: {{ chapter().usedBy }}</p>
+    </div>
+    <div class="actions">
+      @if (nextStory(); as next) {
+        <button type="button" (click)="openNext(next.id, picker)">
+          Next story: {{ next.name }}
+        </button>
+      }
+      <a routerLink="/reconciliation">Check that the books match</a>
+    </div>
+  </section>
+}
+
+@if (detail.technical() && run(); as run) {
   <section class="card" aria-labelledby="result-heading">
     <div class="card-head">
-      <h2 id="result-heading">Result</h2>
+      <h2 id="result-heading">Technical result: {{ selected().title }}</h2>
       @if (run.durationMs !== null) {
         <span class="hint">Finished in {{ run.durationMs }} ms</span>
       }
     </div>
-    <p role="status" data-testid="explanation">{{ explanation() }}</p>
-    @if (retrySeconds() > 0) {
-      <p class="notice">The rate limit resets in {{ retrySeconds() }}s.</p>
-    }
+    <p data-testid="explanation">{{ explanation() }}</p>
+    <p class="hint">
+      {{ selected().proves }} Quota {{ selected().quotaLimit }} units. Rate limit
+      {{ selected().rateLimit.requests }} requests per
+      {{ selected().rateLimit.windowSeconds }} seconds.
+    </p>
 
     <dl class="metrics">
       <div>
@@ -127,13 +182,6 @@
         <dd>{{ run.conflicts }}</dd>
       </div>
     </dl>
-
-    @if (run.scenario === 'DELAYED' && run.accepted > 0) {
-      <p>
-        The quota is already charged, but the event is being held back.
-        <a routerLink="/reconciliation">Find and release it in Reconciliation</a>
-      </p>
-    }
 
     <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Request results">
       <table>
