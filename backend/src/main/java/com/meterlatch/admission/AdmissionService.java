@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -148,7 +149,8 @@ public class AdmissionService {
             String fingerprint,
             String requestId
     ) {
-        Instant now = clock.instant();
+        // PostgreSQL keeps microseconds; truncating lets a replay rebuild acceptedAt exactly.
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         BillingPeriod period = BillingPeriod.containing(now);
         UUID decisionId = UUID.randomUUID();
 

@@ -17,21 +17,6 @@ public class DecisionRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    public Optional<DecisionRecord> findAcceptedByTenantAndEventId(UUID tenantId, UUID eventId) {
-        return jdbcClient.sql("""
-                        SELECT id, tenant_id, idempotency_key, request_fingerprint, feature, units,
-                               period_start, period_end, status, http_status, response_body::text AS response_body, event_id
-                        FROM admission.decisions
-                        WHERE tenant_id = :tenantId
-                          AND event_id = :eventId
-                          AND status = 'ACCEPTED'
-                        """)
-                .param("tenantId", tenantId)
-                .param("eventId", eventId)
-                .query(this::map)
-                .optional();
-    }
-
     public Optional<DecisionRecord> findByTenantAndKey(UUID tenantId, String idempotencyKey) {
         return jdbcClient.sql("""
                         SELECT id, tenant_id, idempotency_key, request_fingerprint, feature, units,

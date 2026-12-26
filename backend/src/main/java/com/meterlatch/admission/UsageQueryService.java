@@ -133,7 +133,7 @@ public class UsageQueryService {
         if (page < 0 || size < 1 || size > max) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCodes.INVALID_REQUEST, "page or size is invalid");
         }
-        return new Page(page, size, page * size);
+        return new Page(page, size, (long) page * size);
     }
 
     public record UsageSummary(
@@ -180,6 +180,6 @@ public class UsageQueryService {
     ) {
     }
 
-    private record Page(int page, int size, int offset) {
+    private record Page(int page, int size, long offset) {
     }
 }

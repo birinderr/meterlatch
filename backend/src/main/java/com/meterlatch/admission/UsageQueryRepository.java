@@ -3,7 +3,6 @@ package com.meterlatch.admission;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -15,22 +14,6 @@ public class UsageQueryRepository {
 
     public UsageQueryRepository(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
-    }
-
-    public int acceptedUnits(UUID tenantId, String feature, Instant periodStart) {
-        return jdbcClient.sql("""
-                        SELECT COALESCE(SUM(units), 0)
-                        FROM admission.decisions
-                        WHERE tenant_id = :tenantId
-                          AND feature = :feature
-                          AND period_start = :periodStart
-                          AND status = 'ACCEPTED'
-                        """)
-                .param("tenantId", tenantId)
-                .param("feature", feature)
-                .param("periodStart", Timestamp.from(periodStart))
-                .query(Integer.class)
-                .single();
     }
 
     public long countDecisions(UUID tenantId) {
@@ -45,7 +28,7 @@ public class UsageQueryRepository {
                 .single();
     }
 
-    public List<DecisionView> listDecisions(UUID tenantId, int limit, int offset) {
+    public List<DecisionView> listDecisions(UUID tenantId, int limit, long offset) {
         return jdbcClient.sql("""
                         SELECT id, idempotency_key, feature, units, status, http_status, event_id,
                                period_start, period_end, created_at
@@ -85,7 +68,7 @@ public class UsageQueryRepository {
                 .single();
     }
 
-    public List<EventView> listEvents(UUID tenantId, int limit, int offset) {
+    public List<EventView> listEvents(UUID tenantId, int limit, long offset) {
         return jdbcClient.sql("""
                         SELECT d.event_id, d.feature, d.units, d.created_at AS accepted_at,
                                o.state AS outbox_state, o.attempts, o.published_at, o.created_at AS outbox_created_at,
