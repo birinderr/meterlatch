@@ -1,0 +1,15 @@
+package com.meterlatch.common;
+
+public final class ErrorCodes {
+
+    public static final String INVALID_REQUEST = "INVALID_REQUEST";
+    public static final String UNAUTHORIZED = "UNAUTHORIZED";
+    public static final String FORBIDDEN = "FORBIDDEN";
+    public static final String IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
+    public static final String RATE_LIMITED = "RATE_LIMITED";
+    public static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
+    public static final String DEPENDENCY_UNAVAILABLE = "DEPENDENCY_UNAVAILABLE";
+
+    private ErrorCodes() {
+    }
+}
