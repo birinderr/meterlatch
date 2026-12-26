@@ -63,6 +63,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebr
 
 Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and require a running Docker daemon.
 
+`verify` also writes a JaCoCo coverage report for unit and integration tests to `backend/target/site/jacoco/index.html`.
+
 ## Design notes for this phase
 
 - Hard quota updates use one conditional SQL statement, so concurrent requests cannot push `used_units` above `quota_limit`.
