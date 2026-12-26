@@ -7,6 +7,9 @@ import com.meterlatch.common.ErrorCodes;
 import com.meterlatch.common.MeterLatchProperties;
 import com.meterlatch.outbox.OutboxRepository;
 import com.meterlatch.outbox.UsageAcceptedEvent;
+import com.meterlatch.ratelimit.RateLimitDecision;
+import com.meterlatch.ratelimit.RateLimiterUnavailableException;
+import com.meterlatch.ratelimit.RedisRateLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -32,6 +35,7 @@ public class AdmissionService {
     private final PlanRepository planRepository;
     private final QuotaRepository quotaRepository;
     private final OutboxRepository outboxRepository;
+    private final RedisRateLimiter rateLimiter;
     private final AdmissionCommitGuard commitGuard;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
@@ -43,6 +47,7 @@ public class AdmissionService {
             PlanRepository planRepository,
             QuotaRepository quotaRepository,
             OutboxRepository outboxRepository,
+            RedisRateLimiter rateLimiter,
             AdmissionCommitGuard commitGuard,
             PlatformTransactionManager transactionManager,
             ObjectMapper objectMapper,
@@ -53,6 +58,7 @@ public class AdmissionService {
         this.planRepository = planRepository;
         this.quotaRepository = quotaRepository;
         this.outboxRepository = outboxRepository;
+        this.rateLimiter = rateLimiter;
         this.commitGuard = commitGuard;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.objectMapper = objectMapper;
@@ -66,6 +72,11 @@ public class AdmissionService {
         Optional<DecisionRecord> existing = decisionRepository.findByTenantAndKey(tenant.tenantId(), idempotencyKey);
         if (existing.isPresent() && existing.get().committed()) {
             return replayOrConflict(existing.get(), fingerprint, requestId);
+        }
+
+        AdmissionResult rateLimited = enforceRateLimit(tenant, idempotencyKey, request, fingerprint, requestId);
+        if (rateLimited != null) {
+            return rateLimited;
         }
 
         try {
@@ -82,6 +93,52 @@ public class AdmissionService {
             log.error("Admission transaction failed tenantId={}", tenant.tenantId(), ex);
             throw uncertain();
         }
+    }
+
+    private AdmissionResult enforceRateLimit(
+            TenantPrincipal tenant,
+            String idempotencyKey,
+            AdmitRequest request,
+            String fingerprint,
+            String requestId
+    ) {
+        BillingPeriod period = BillingPeriod.containing(clock.instant());
+        PlanSnapshot plan = resolvePlan(tenant.tenantId(), period);
+        RateLimitDecision decision;
+        try {
+            decision = rateLimiter.check(
+                    tenant.tenantId(),
+                    request.feature(),
+                    plan.rateLimit(),
+                    plan.rateWindowSeconds()
+            );
+        } catch (RateLimiterUnavailableException ex) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    ErrorCodes.DEPENDENCY_UNAVAILABLE,
+                    "Rate limiter is unavailable; retry with the same idempotency key"
+            );
+        }
+        if (decision.allowed()) {
+            return null;
+        }
+
+        Optional<DecisionRecord> raced = decisionRepository.findByTenantAndKey(tenant.tenantId(), idempotencyKey);
+        if (raced.isPresent() && raced.get().committed()) {
+            return replayOrConflict(raced.get(), fingerprint, requestId);
+        }
+
+        Instant now = clock.instant();
+        int retryAfter = RedisRateLimiter.retryAfterSeconds(decision.resetAtEpochSeconds(), now);
+        ApiError error = new ApiError(
+                ErrorCodes.RATE_LIMITED,
+                "Rate limit exceeded",
+                requestId,
+                retryAfter,
+                RedisRateLimiter.resetAtIso(decision.resetAtEpochSeconds())
+        );
+        log.info("Rate limited tenantId={} feature={}", tenant.tenantId(), request.feature());
+        return AdmissionResult.rateLimited(error);
     }
 
     private AdmissionResult admitInTransaction(
