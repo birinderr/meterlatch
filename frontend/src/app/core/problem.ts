@@ -13,7 +13,7 @@ export interface Problem {
 export function toProblem(error: unknown): Problem {
   if (error instanceof TimeoutError) {
     return {
-      message: 'The live API took too long to respond.',
+      message: 'The live demo took too long to answer.',
       unavailable: true,
       unauthorized: false,
     };
@@ -23,8 +23,8 @@ export function toProblem(error: unknown): Problem {
     return {
       message:
         error.status === 0
-          ? 'The live API cannot be reached.'
-          : (body?.message ?? 'The live API returned an error.'),
+          ? 'The live demo cannot be reached right now.'
+          : (body?.message ?? 'The live demo returned an error.'),
       unavailable: error.status === 0 || error.status >= 502,
       unauthorized: error.status === 401,
     };

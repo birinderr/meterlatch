@@ -28,6 +28,7 @@ import {
 } from './models';
 import { Problem, toProblem } from './problem';
 import { SimulationBackend } from './simulation-backend';
+import { chargedUnits } from './stories';
 
 export type DemoMode = 'IDLE' | 'CONNECTING' | 'LIVE' | 'OFFLINE';
 
@@ -61,6 +62,7 @@ export class DemoStore {
   private readonly sessionState = signal<DemoSession | null>(null);
   private readonly dataState = signal<UsageData | null>(null);
   private readonly lastRunState = signal<RunResult | null>(null);
+  private readonly chargedState = signal({ before: 0, total: 0 });
   private readonly problemState = signal<Problem | null>(null);
   private readonly runningState = signal(false);
   private readonly pollingState = signal(false);
@@ -69,6 +71,8 @@ export class DemoStore {
   readonly mode = this.modeState.asReadonly();
   readonly session = this.sessionState.asReadonly();
   readonly lastRun = this.lastRunState.asReadonly();
+  /** Units the session had already used when the last run started. */
+  readonly chargedBeforeRun = computed(() => this.chargedState().before);
   readonly problem = this.problemState.asReadonly();
   readonly running = this.runningState.asReadonly();
   /** True while the page is following usage that has not settled yet. */
@@ -105,6 +109,7 @@ export class DemoStore {
     if (!this.sessionState() || this.runningState()) {
       return;
     }
+    const before = Math.max(this.chargedState().total, this.summary()?.acceptedUnits ?? 0);
     this.runningState.set(true);
     this.lastRunState.set(null);
     this.problemState.set(null);
@@ -116,6 +121,7 @@ export class DemoStore {
       )
       .subscribe({
         next: (result) => {
+          this.chargedState.set({ before, total: before + chargedUnits(result) });
           this.lastRunState.set(result);
           this.sessionState.update((session) =>
             session ? { ...session, runsRemaining: result.runsRemaining } : session,
@@ -245,6 +251,7 @@ export class DemoStore {
     this.sessionState.set(null);
     this.dataState.set(null);
     this.lastRunState.set(null);
+    this.chargedState.set({ before: 0, total: 0 });
     this.problemState.set(null);
     this.runningState.set(false);
     this.pollingState.set(false);
