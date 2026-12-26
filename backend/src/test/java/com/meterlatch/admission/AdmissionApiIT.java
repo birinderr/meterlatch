@@ -77,6 +77,34 @@ class AdmissionApiIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void replaysAQuotaRejectionWithoutChangingUsage() {
+        AdmissionFixture.SeededTenant tenant = fixture.createTenant("QuotaReplay", "key-" + UUID.randomUUID(), 1);
+        String rejectedKey = UUID.randomUUID().toString();
+        assertThat(client.admit(tenant.apiKey(), UUID.randomUUID().toString(), "api_calls", 1).status()).isEqualTo(200);
+
+        AdmitHttpClient.HttpResult rejected = client.admit(tenant.apiKey(), rejectedKey, "api_calls", 1);
+        AdmitHttpClient.HttpResult replay = client.admit(tenant.apiKey(), rejectedKey, "api_calls", 1);
+
+        assertThat(rejected.status()).isEqualTo(429);
+        assertThat(replay.status()).isEqualTo(429);
+        assertThat(replay.replayedHeader()).isEqualTo("true");
+        assertThat(objectMapper.readTree(replay.body()).get("code").asText()).isEqualTo("QUOTA_EXCEEDED");
+        assertThat(fixture.counts(tenant.tenantId())).isEqualTo(new AdmissionFixture.Counts(1, 1, 1, 1, 0));
+    }
+
+    @Test
+    void rejectsInvalidIdempotencyKeysAndFeatures() {
+        AdmissionFixture.SeededTenant tenant = fixture.createTenant("BadInput", "key-" + UUID.randomUUID(), 100);
+
+        assertThat(client.admit(tenant.apiKey(), null, "api_calls", 1).status()).isEqualTo(400);
+        assertThat(client.admit(tenant.apiKey(), "short", "api_calls", 1).status()).isEqualTo(400);
+        assertThat(client.admit(tenant.apiKey(), "k".repeat(129), "api_calls", 1).status()).isEqualTo(400);
+        assertThat(client.admit(tenant.apiKey(), UUID.randomUUID().toString(), "storage", 1).status()).isEqualTo(400);
+        assertThat(client.admit(tenant.apiKey(), UUID.randomUUID().toString(), "api_calls", 101).status()).isEqualTo(400);
+        assertThat(fixture.counts(tenant.tenantId())).isEqualTo(new AdmissionFixture.Counts(0, 0, 0, 0, 0));
+    }
+
+    @Test
     void isolatesTenantsThatReuseTheSameIdempotencyKey() {
         String sharedKey = UUID.randomUUID().toString();
         AdmissionFixture.SeededTenant tenantA = fixture.createTenant("TenantA", "key-a-" + UUID.randomUUID(), 10);

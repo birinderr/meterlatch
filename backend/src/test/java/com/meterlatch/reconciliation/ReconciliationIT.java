@@ -45,7 +45,7 @@ class ReconciliationIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void missingEventCanBeReplayedFromTheOriginalReceipt() {
+    void replayOfAnAlreadyQueuedEventIsTenantScopedAndDoesNotEnqueueTwice() {
         AdmissionFixture.SeededTenant owner = fixture.createTenant("RepairOwner", "key-" + UUID.randomUUID(), 100);
         AdmissionFixture.SeededTenant other = fixture.createTenant("RepairOther", "key-" + UUID.randomUUID(), 100);
         pauseKafka();
@@ -77,7 +77,8 @@ class ReconciliationIT extends PostgresIntegrationTest {
                 owner.apiKey(),
                 "/api/v1/reconciliation/" + receipt.eventId() + "/replay"
         );
-        assertThat(replay.status()).isIn(200, 202);
+        assertThat(replay.status()).isEqualTo(202);
+        assertThat(fixture.counts(owner.tenantId()).outbox()).isEqualTo(1);
 
         unpauseKafka();
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
