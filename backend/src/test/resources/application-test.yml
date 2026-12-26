@@ -1,0 +1,16 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  datasource:
+    hikari:
+      maximum-pool-size: 30
+      connection-timeout: 10000
+
+meterlatch:
+  local-seed:
+    enabled: false
+
+logging:
+  level:
+    com.meterlatch: WARN
+
