@@ -112,6 +112,7 @@ meterlatch:
     max-plans-per-project: 20
     max-versions-per-plan: 50
     max-customers-per-project: 1000
+    max-active-keys-per-project: 10
   demo:
     enabled: false
     session-ttl-minutes: 30

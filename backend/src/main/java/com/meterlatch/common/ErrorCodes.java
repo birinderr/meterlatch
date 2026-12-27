@@ -27,6 +27,11 @@ public final class ErrorCodes {
     public static final String PLAN_HAS_NO_LIMITS = "PLAN_HAS_NO_LIMITS";
     public static final String CUSTOMER_DISABLED = "CUSTOMER_DISABLED";
     public static final String PLAN_ALREADY_ACTIVE = "PLAN_ALREADY_ACTIVE";
+    public static final String INSUFFICIENT_SCOPE = "INSUFFICIENT_SCOPE";
+    public static final String CUSTOMER_NOT_FOUND = "CUSTOMER_NOT_FOUND";
+    public static final String METER_NOT_FOUND = "METER_NOT_FOUND";
+    public static final String NO_ACTIVE_PLAN = "NO_ACTIVE_PLAN";
+    public static final String METER_NOT_ENTITLED = "METER_NOT_ENTITLED";
 
     private ErrorCodes() {
     }

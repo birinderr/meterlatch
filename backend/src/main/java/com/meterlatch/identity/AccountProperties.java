@@ -16,6 +16,7 @@ public record AccountProperties(
         int maxMetersPerProject,
         int maxPlansPerProject,
         int maxVersionsPerPlan,
-        int maxCustomersPerProject
+        int maxCustomersPerProject,
+        int maxActiveKeysPerProject
 ) {
 }

@@ -66,8 +66,9 @@ public class ProjectRepository {
         return find(workspaceId, projectId, "");
     }
 
+    /** NO KEY, so usage rows that refer to the project can still be written while it is held. */
     public Optional<ProjectView> lock(UUID workspaceId, UUID projectId) {
-        return find(workspaceId, projectId, " FOR UPDATE");
+        return find(workspaceId, projectId, " FOR NO KEY UPDATE");
     }
 
     public void update(UUID projectId, String name, String status) {
