@@ -1,0 +1,138 @@
+<h1>Records</h1>
+<p class="lead">
+  What your customers were charged and what was written down are kept separately. Here you can check
+  that they match, and see every change made to this product.
+</p>
+
+@if (store.meters().length === 0) {
+  <p class="card empty">
+    There is nothing to check until you <a routerLink="/product/meters">choose what to count</a>.
+  </p>
+} @else {
+  <app-meter-month [(meterId)]="meterId" [(month)]="month" />
+  @if (books.problem() || replaying.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (books.value(); as report) {
+    <section class="card">
+      <div class="balance" [class.balance-even]="report.status === 'IN_SYNC'">
+        <p>
+          <span>Charged</span>
+          <strong>{{ report.totals.quotaUnits | number }}</strong>
+          <span>{{ unit() }}</span>
+        </p>
+        <span class="balance-sign" aria-hidden="true">{{
+          report.totals.quotaUnits === report.totals.projectedUnits ? '=' : '≠'
+        }}</span>
+        <p>
+          <span>Recorded</span>
+          <strong>{{ report.totals.projectedUnits | number }}</strong>
+          <span>{{ unit() }}</span>
+        </p>
+      </div>
+      <p class="balance-verdict" role="status" data-testid="verdict">
+        {{ meaning[report.status] }}
+      </p>
+      <details>
+        <summary>Show all the totals</summary>
+        <dl class="metrics">
+          <div>
+            <dt>Quota used</dt>
+            <dd>{{ report.totals.quotaUnits | number }}</dd>
+          </div>
+          <div>
+            <dt>Allowed requests</dt>
+            <dd>{{ report.totals.acceptedUnits | number }}</dd>
+          </div>
+          <div>
+            <dt>Usage ledger</dt>
+            <dd>{{ report.totals.ledgerUnits | number }}</dd>
+          </div>
+          <div>
+            <dt>Monthly total</dt>
+            <dd>{{ report.totals.projectedUnits | number }}</dd>
+          </div>
+          <div>
+            <dt>Daily totals</dt>
+            <dd>{{ report.totals.dailyUnits | number }}</dd>
+          </div>
+          <div>
+            <dt>Repeats ignored</dt>
+            <dd>{{ report.totals.duplicateDeliveries | number }}</dd>
+          </div>
+          <div>
+            <dt>Customers that differ</dt>
+            <dd>{{ report.totals.mismatchedCustomers | number }}</dd>
+          </div>
+        </dl>
+      </details>
+    </section>
+    <p class="hint" role="status">{{ replayed() }}</p>
+
+    @if (report.missingEvents > 0) {
+      <section>
+        <h2>Not recorded yet</h2>
+        <ul class="missing">
+          @for (event of report.oldestMissing; track event.eventId) {
+            <li class="card">
+              <p>
+                <strong>{{ event.units | number }} {{ unit() }}</strong>
+                <span>{{ event.customerId }}</span>
+                <span class="hint">{{ event.acceptedAt | date: 'd MMM, HH:mm:ss' }}</span>
+                <app-status-badge [status]="event.overdue ? 'OVERDUE' : 'PENDING'" />
+              </p>
+              @if (event.overdue) {
+                <button
+                  type="button"
+                  class="button-quiet"
+                  [disabled]="replaying.busy()"
+                  (click)="replay(event)"
+                >
+                  Send it again
+                </button>
+              }
+            </li>
+          }
+        </ul>
+        @if (report.missingEvents > report.oldestMissing.length) {
+          <p class="hint">
+            Showing the oldest {{ report.oldestMissing.length }} of
+            {{ report.missingEvents | number }}.
+          </p>
+        }
+      </section>
+    }
+  }
+}
+
+<section>
+  <h2>History of changes</h2>
+  @if (history.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (history.value(); as shown) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">What</th>
+            <th scope="col">Details</th>
+            <th scope="col">Who</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of shown.items; track entry.id) {
+            <tr>
+              <td>{{ entry.createdAt | date: 'd MMM, HH:mm' }}</td>
+              <td>{{ describe(entry) }}</td>
+              <td>{{ entry.summary }}</td>
+              <td>{{ entry.actor || 'Unknown' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="shown" (go)="historyPage.set($event)" />
+  }
+</section>

@@ -93,6 +93,15 @@ describe('Product setup', () => {
     keys: vi.fn(),
     createKey: vi.fn(),
     revokeKey: vi.fn(),
+    alerts: vi.fn(),
+    markAlertRead: vi.fn(),
+    customerUsage: vi.fn(),
+    usageSummary: vi.fn(),
+    dailyUsage: vi.fn(),
+    requests: vi.fn(),
+    books: vi.fn(),
+    replay: vi.fn(),
+    history: vi.fn(),
   };
 
   beforeEach(() => {
@@ -109,6 +118,9 @@ describe('Product setup', () => {
     api.plans.mockReturnValue(of([]));
     api.customers.mockReturnValue(of(page([])));
     api.keys.mockReturnValue(of([]));
+    api.alerts.mockReturnValue(of(page([])));
+    api.customerUsage.mockReturnValue(of([]));
+    api.history.mockReturnValue(of(page([])));
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -309,6 +321,96 @@ describe('Product setup', () => {
     expect(api.revokeKey).toHaveBeenCalledWith(PROJECT, 'k1');
     expect(root.querySelector('tbody')?.textContent).toContain('Revoked');
     expect(() => button(root, 'Revoke')).toThrow();
+  });
+
+  const summary = (usedUnits: number, pendingUnits: number) => ({
+    period: '2026-12',
+    resetsAt: '2027-01-01T00:00:00Z',
+    usedUnits,
+    projectedUnits: usedUnits - pendingUnits,
+    pendingUnits,
+    acceptedRequests: 2,
+    refusedRequests: 1,
+    lastProcessedAt: null,
+    customers: page([]),
+  });
+
+  it('keeps asking while usage is still arriving, then stops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      api.usageSummary.mockReturnValue(of(summary(5, 5)));
+      api.dailyUsage.mockReturnValue(of([{ day: '2026-12-01', units: 0 }]));
+      api.requests.mockReturnValue(of(page([])));
+      const { root, settle } = await open('/product/usage');
+      expect(root.querySelector('[data-testid=freshness]')?.textContent).toContain('not yet');
+
+      api.usageSummary.mockReturnValue(of(summary(5, 0)));
+      vi.advanceTimersByTime(2_000);
+      await settle();
+      expect(root.querySelector('[data-testid=freshness]')?.textContent).not.toContain('not yet');
+      const calls = api.usageSummary.mock.calls.length;
+      vi.advanceTimersByTime(120_000);
+      await settle();
+      expect(api.usageSummary.mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks an alert as read and updates the count in the menu', async () => {
+    const alert = {
+      id: 'al1',
+      customerId: 'customer-42',
+      meterName: 'Pages',
+      unitLabel: 'pages',
+      periodStart: '2026-12-01T00:00:00Z',
+      threshold: 100,
+      usedUnits: 10,
+      quotaLimit: 10,
+      createdAt: '2026-12-10T00:00:00Z',
+      read: false,
+    };
+    api.alerts.mockReturnValue(of(page([alert])));
+    api.markAlertRead.mockReturnValue(of(null));
+    const { root, press } = await open('/product/alerts');
+    expect(root.querySelector('.product-nav')?.textContent).toContain('Alerts (1)');
+    expect(root.textContent).toContain('Limit reached');
+
+    api.alerts.mockImplementation((_project: Project, unread: boolean) =>
+      of(page(unread ? [] : [{ ...alert, read: true }])),
+    );
+    await press('Mark as read');
+
+    expect(api.markAlertRead).toHaveBeenCalledWith(PROJECT, 'al1');
+    expect(root.querySelector('.product-nav')?.textContent).not.toContain('Alerts (');
+    expect(() => button(root, 'Mark as read')).toThrow();
+  });
+
+  it('offers to send only overdue usage again', async () => {
+    const missing = {
+      eventId: 'e1',
+      customerId: 'customer-42',
+      units: 3,
+      acceptedAt: '2026-12-10T00:00:00Z',
+      outboxState: 'PUBLISHED',
+      overdue: true,
+    };
+    api.books.mockReturnValue(
+      of({
+        period: '2026-12',
+        status: 'OVERDUE',
+        totals: { quotaUnits: 3, projectedUnits: 0 },
+        missingEvents: 2,
+        oldestMissing: [missing, { ...missing, eventId: 'e2', overdue: false }],
+      }),
+    );
+    api.replay.mockReturnValue(of({ eventId: 'e1', status: 'QUEUED' }));
+    const { root, press } = await open('/product/records');
+    expect(root.querySelectorAll('.missing button')).toHaveLength(1);
+    await press('Send it again');
+
+    expect(api.replay).toHaveBeenCalledWith(PROJECT, 'e1');
+    expect(root.textContent).toContain('It is counted once');
   });
 
   it('shows nothing from the previous account after signing out', async () => {

@@ -37,8 +37,8 @@ interface Step {
       }
     </ol>
     <p class="hint">
-      Plans apply to every request your app checks with MeterLatch. A chart of what each customer
-      has used is the next part being built.
+      Plans apply to every request your app checks with MeterLatch.
+      <a routerLink="/product/usage">See what your customers have used</a>.
     </p>
   `,
 })

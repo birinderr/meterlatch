@@ -44,6 +44,10 @@
       ariaCurrentWhenActive="page"
       >Setup</a
     >
+    <a routerLink="/product/usage" routerLinkActive="active" ariaCurrentWhenActive="page">Usage</a>
+    <a routerLink="/product/alerts" routerLinkActive="active" ariaCurrentWhenActive="page"
+      >Alerts{{ store.unreadAlerts() > 0 ? ' (' + store.unreadAlerts() + ')' : '' }}</a
+    >
     <a routerLink="/product/meters" routerLinkActive="active" ariaCurrentWhenActive="page"
       >Meters</a
     >
@@ -53,6 +57,9 @@
     >
     <a routerLink="/product/connect" routerLinkActive="active" ariaCurrentWhenActive="page"
       >Connect</a
+    >
+    <a routerLink="/product/records" routerLinkActive="active" ariaCurrentWhenActive="page"
+      >Records</a
     >
   </nav>
   <!-- Tracking by ID rebuilds the page when the product changes, so no half-filled form carries over. -->

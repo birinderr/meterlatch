@@ -48,6 +48,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/product/setup').then((module) => module.Setup),
       },
       {
+        path: 'usage',
+        title: 'Usage | MeterLatch',
+        loadComponent: () => import('./features/product/usage').then((module) => module.Usage),
+      },
+      {
+        path: 'alerts',
+        title: 'Alerts | MeterLatch',
+        loadComponent: () => import('./features/product/alerts').then((module) => module.Alerts),
+      },
+      {
+        path: 'records',
+        title: 'Records | MeterLatch',
+        loadComponent: () => import('./features/product/records').then((module) => module.Records),
+      },
+      {
         path: 'meters',
         title: 'Meters | MeterLatch',
         loadComponent: () => import('./features/product/meters').then((module) => module.Meters),

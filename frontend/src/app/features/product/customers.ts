@@ -1,11 +1,11 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, Observable, switchMap, tap } from 'rxjs';
 import { Action } from '../../core/action';
 import { ControlApi, CUSTOMER_PAGE_SIZE } from '../../core/control-api';
-import { Assignment, Customer, Project } from '../../core/control-models';
+import { Assignment, Customer, MeterUsage, Project } from '../../core/control-models';
 import { CUSTOMER_ID_PATTERN } from '../../core/keys';
 import { Page } from '../../core/models';
 import { ProductStore } from '../../core/product-store';
@@ -15,7 +15,7 @@ const EMPTY_PAGE: Page<Customer> = { items: [], page: 0, size: CUSTOMER_PAGE_SIZ
 
 @Component({
   selector: 'app-customers',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, StatusBadge],
+  imports: [DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, StatusBadge],
   templateUrl: './customers.html',
 })
 export class Customers {
@@ -28,6 +28,7 @@ export class Customers {
   protected readonly page = signal(EMPTY_PAGE);
   protected readonly selected = signal<Customer | null>(null);
   protected readonly assignments = signal<Assignment[]>([]);
+  protected readonly usage = signal<MeterUsage[]>([]);
   protected readonly hasPlanNow = computed(() =>
     this.assignments().some((assignment) => assignment.state === 'ACTIVE'),
   );
@@ -60,7 +61,7 @@ export class Customers {
     const { externalId, displayName } = this.form.getRawValue();
     this.creating.run(
       this.api.createCustomer(project, externalId, displayName).pipe(
-        tap((customer) => this.show(customer, [])),
+        tap((customer) => this.show(customer, [], [])),
         switchMap(() => this.fetch(project, this.page().page)),
       ),
       () => this.form.reset(),
@@ -70,8 +71,12 @@ export class Customers {
   protected open(customer: Customer): void {
     const project = this.store.project();
     if (project) {
-      this.changing.run(this.api.assignments(project, customer.id), (assignments) =>
-        this.show(customer, assignments),
+      this.changing.run(
+        forkJoin([
+          this.api.assignments(project, customer.id),
+          this.api.customerUsage(project, customer.id),
+        ]),
+        ([assignments, usage]) => this.show(customer, assignments, usage),
       );
     }
   }
@@ -89,6 +94,8 @@ export class Customers {
           this.assignments.set(assignments);
           this.planChoice.reset();
         }),
+        switchMap(() => this.api.customerUsage(project, customer.id)),
+        tap((usage) => this.usage.set(usage)),
         switchMap(() => this.refresh(project)),
       ),
     );
@@ -106,9 +113,10 @@ export class Customers {
     }
   }
 
-  private show(customer: Customer, assignments: Assignment[]): void {
+  private show(customer: Customer, assignments: Assignment[], usage: MeterUsage[]): void {
     this.selected.set(customer);
     this.assignments.set(assignments);
+    this.usage.set(usage);
     this.planChoice.reset();
   }
 

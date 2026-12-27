@@ -100,6 +100,21 @@
       </button>
     </div>
 
+    @if (usage().length > 0) {
+      <ul class="limit-list" data-testid="allowance">
+        @for (meter of usage(); track meter.meterId) {
+          <li>
+            <strong>{{ meter.displayName }}</strong>: {{ meter.usedUnits | number }} of
+            {{ meter.quotaLimit | number }} {{ meter.unitLabel }} used this month
+            <progress
+              [value]="meter.usedUnits"
+              [max]="meter.quotaLimit"
+              [attr.aria-label]="meter.displayName + ' used'"
+            ></progress>
+          </li>
+        }
+      </ul>
+    }
     @if (assignments().length > 0) {
       <ul class="limit-list">
         @for (assignment of assignments(); track assignment.id) {
