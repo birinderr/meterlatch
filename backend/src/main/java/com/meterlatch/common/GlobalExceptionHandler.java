@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -41,6 +42,7 @@ public class GlobalExceptionHandler {
             ConstraintViolationException.class,
             MissingRequestHeaderException.class,
             MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
             HttpMessageNotReadableException.class
     })
     public ResponseEntity<ApiError> handleInvalid(Exception ex, HttpServletRequest request) {

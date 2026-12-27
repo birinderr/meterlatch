@@ -147,9 +147,15 @@ public class CustomerService {
             assignmentRepository.deleteScheduled(projectId, customerId, start);
         }
         assignmentRepository.insert(UUID.randomUUID(), projectId, customerId, planVersionId, start, now);
+        List<AssignmentView> assignments = views(projectId, customerId);
+        String plan = assignments.stream()
+                .filter(row -> row.effectivePeriodStart().equals(start))
+                .findFirst()
+                .map(row -> row.planName() + " v" + row.version())
+                .orElseThrow();
         auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_ASSIGNED", customerId,
-                planVersionId + " from " + start);
-        return views(projectId, customerId);
+                customer.externalId() + ": " + plan + " from " + start.toString().substring(0, 10));
+        return assignments;
     }
 
     private void requireNoActivePlan(UUID projectId, UUID customerId, BillingPeriod period) {

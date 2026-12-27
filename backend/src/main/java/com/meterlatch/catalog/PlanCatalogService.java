@@ -133,7 +133,8 @@ public class PlanCatalogService {
         if (cloneFromVersion != null) {
             copyLimits(projectId, requireVersion(versions, cloneFromVersion).id(), draftId);
         }
-        auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_DRAFT_CREATED", draftId, "v" + nextVersion);
+        auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_DRAFT_CREATED", draftId,
+                planName(projectId, planId) + " v" + nextVersion);
         return details(projectId, planId);
     }
 
@@ -159,7 +160,7 @@ public class PlanCatalogService {
                     limit.monthlyQuota(), limit.rateLimitRequests(), limit.rateWindowSeconds());
         }
         auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_LIMITS_REPLACED", draft.id(),
-                "v" + version + ", " + requested.size() + " meters");
+                planName(projectId, planId) + " v" + version + ", meters: " + requested.size());
         return details(projectId, planId);
     }
 
@@ -178,7 +179,8 @@ public class PlanCatalogService {
         if (!planRepository.publish(projectId, draft.id(), clock.instant())) {
             throw versionPublished();
         }
-        auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_PUBLISHED", draft.id(), "v" + version);
+        auditLog.record(workspaceId, projectId, scope.actorId(), "PLAN_PUBLISHED", draft.id(),
+                planName(projectId, planId) + " v" + version);
         return details(projectId, planId);
     }
 
@@ -219,6 +221,10 @@ public class PlanCatalogService {
         if (!requirePlan(projectId, planId).active()) {
             throw ApiException.conflict(ErrorCodes.PLAN_ARCHIVED, "This plan is archived");
         }
+    }
+
+    private String planName(UUID projectId, UUID planId) {
+        return requirePlan(projectId, planId).name();
     }
 
     private VersionRow requireDraft(UUID projectId, UUID planId, int version) {
