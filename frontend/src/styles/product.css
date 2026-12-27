@@ -102,3 +102,35 @@ app-draft-editor {
   padding: 0;
   background: none;
 }
+
+progress {
+  width: 8rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  accent-color: var(--accent);
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 10rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.bars span {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent-2);
+}
+
+.bars-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.day-list {
+  margin: 0.5rem 0 0;
+}

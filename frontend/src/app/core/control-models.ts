@@ -1,4 +1,5 @@
 /** Shapes returned by the /api/v2 control API. */
+import { Page } from './models';
 
 export interface SignedIn {
   token: string;
@@ -97,6 +98,112 @@ export interface ProjectKey {
 export interface CreatedKey {
   secret: string;
   key: ProjectKey;
+}
+
+/** `usedUnits` is exact. `projectedUnits` arrives through Kafka and can lag behind it. */
+export interface CustomerUsage {
+  customerId: string;
+  externalId: string;
+  displayName: string | null;
+  quotaLimit: number;
+  usedUnits: number;
+  projectedUnits: number;
+}
+
+export interface UsageSummary {
+  period: string;
+  resetsAt: string;
+  usedUnits: number;
+  projectedUnits: number;
+  pendingUnits: number;
+  acceptedRequests: number;
+  refusedRequests: number;
+  lastProcessedAt: string | null;
+  customers: Page<CustomerUsage>;
+}
+
+export interface DayUsage {
+  day: string;
+  units: number;
+}
+
+export type RequestStatus = 'ACCEPTED' | 'QUOTA_EXCEEDED';
+
+export interface UsageRequest {
+  id: string;
+  status: RequestStatus;
+  customerId: string;
+  meterKey: string;
+  units: number;
+  operationId: string;
+  eventId: string | null;
+  decidedAt: string;
+  publishedAt: string | null;
+  processedAt: string | null;
+  attempts: number;
+}
+
+export interface MeterUsage {
+  meterId: string;
+  meterKey: string;
+  displayName: string;
+  unitLabel: string;
+  quotaLimit: number;
+  usedUnits: number;
+  projectedUnits: number;
+}
+
+export interface UsageAlert {
+  id: string;
+  customerId: string;
+  meterName: string;
+  unitLabel: string;
+  periodStart: string;
+  threshold: 80 | 100;
+  usedUnits: number;
+  quotaLimit: number;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface MissingEvent {
+  eventId: string;
+  customerId: string;
+  units: number;
+  acceptedAt: string;
+  outboxState: string | null;
+  overdue: boolean;
+}
+
+export interface BooksReport {
+  period: string;
+  status: 'IN_SYNC' | 'PENDING' | 'OVERDUE' | 'MISMATCH';
+  totals: {
+    quotaUnits: number;
+    acceptedUnits: number;
+    ledgerUnits: number;
+    projectedUnits: number;
+    dailyUnits: number;
+    duplicateDeliveries: number;
+    mismatchedCustomers: number;
+  };
+  missingEvents: number;
+  oldestMissing: MissingEvent[];
+  graceSeconds: number;
+  checkedAt: string;
+}
+
+export interface Replay {
+  eventId: string;
+  status: 'QUEUED' | 'ALREADY_QUEUED' | 'ALREADY_COUNTED';
+}
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  summary: string;
+  actor: string | null;
+  createdAt: string;
 }
 
 /** CURRENT is only for a customer without a plan; everyone else changes from next month. */

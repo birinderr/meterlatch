@@ -86,6 +86,8 @@ button:disabled {
 /* Tables */
 
 .table-wrap {
+  /* Keeps visually hidden labels inside the scrolling area. */
+  position: relative;
   margin-bottom: 0.75rem;
   overflow-x: auto;
   border: 1px solid var(--line);

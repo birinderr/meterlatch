@@ -3,17 +3,26 @@ import { inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, map, Observable, tap, throwError, timeout } from 'rxjs';
 import {
   Assignment,
+  AuditEntry,
+  BooksReport,
   CreatedKey,
   Customer,
+  DayUsage,
   EffectiveFrom,
   KeyScope,
   LimitInput,
   Meter,
+  MeterUsage,
   PlanDetails,
   PlanSummary,
   Project,
   ProjectKey,
+  Replay,
+  RequestStatus,
   SignedIn,
+  UsageAlert,
+  UsageRequest,
+  UsageSummary,
   Workspace,
 } from './control-models';
 import { API_BASE_URL } from './live-backend';
@@ -176,6 +185,64 @@ export class ControlApi {
 
   revokeKey(project: Project, keyId: string): Observable<ProjectKey> {
     return this.send('POST', `${path(project)}/keys/${keyId}/revoke`, {});
+  }
+
+  usageSummary(
+    project: Project,
+    meterId: string,
+    period: string,
+    page: number,
+  ): Observable<UsageSummary> {
+    return this.send(
+      'GET',
+      `${path(project)}/usage/summary?meterId=${meterId}&period=${period}&page=${page}`,
+    );
+  }
+
+  /** Both ends are UTC days and are included. */
+  dailyUsage(project: Project, meterId: string, from: string, to: string): Observable<DayUsage[]> {
+    const query = `meterId=${meterId}&from=${from}&to=${to}`;
+    return this.send<{ days: DayUsage[] }>('GET', `${path(project)}/usage/daily?${query}`).pipe(
+      map((answer) => answer.days),
+    );
+  }
+
+  requests(
+    project: Project,
+    meterId: string,
+    period: string,
+    status: RequestStatus | '',
+    page: number,
+  ): Observable<Page<UsageRequest>> {
+    const query = `meterId=${meterId}&period=${period}&page=${page}${status && `&status=${status}`}`;
+    return this.send('GET', `${path(project)}/usage/decisions?${query}`);
+  }
+
+  customerUsage(project: Project, customerId: string): Observable<MeterUsage[]> {
+    return this.send<{ meters: MeterUsage[] }>(
+      'GET',
+      `${path(project)}/customers/${customerId}/usage`,
+    ).pipe(map((answer) => answer.meters));
+  }
+
+  alerts(project: Project, unread: boolean, page: number): Observable<Page<UsageAlert>> {
+    return this.send('GET', `${path(project)}/alerts?unread=${unread}&page=${page}`);
+  }
+
+  markAlertRead(project: Project, alertId: string): Observable<unknown> {
+    return this.send('POST', `${path(project)}/alerts/${alertId}/read`, {});
+  }
+
+  books(project: Project, meterId: string, period: string): Observable<BooksReport> {
+    return this.send('GET', `${path(project)}/reconciliation?meterId=${meterId}&period=${period}`);
+  }
+
+  replay(project: Project, eventId: string): Observable<Replay> {
+    return this.send('POST', `${path(project)}/reconciliation/${eventId}/replay`, {});
+  }
+
+  history(project: Project, page: number): Observable<Page<AuditEntry>> {
+    return this.send('GET', `${path(project)}/audit?page=${page}`);
   }
 
   private items<T>(listPath: string): Observable<T[]> {

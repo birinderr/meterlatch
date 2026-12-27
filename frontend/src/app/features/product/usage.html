@@ -1,0 +1,148 @@
+<h1>Usage</h1>
+<p class="lead">How much your customers have used, and how close they are to their limits.</p>
+
+@if (store.meters().length === 0) {
+  <p class="card empty">
+    There is nothing to show until you <a routerLink="/product/meters">choose what to count</a>.
+  </p>
+} @else {
+  <app-meter-month [(meterId)]="meterId" [(month)]="month" />
+  @if (usage.problem(); as problem) {
+    <div class="notice notice-bad" role="alert">
+      <p>{{ problem }}</p>
+      <button type="button" class="button-quiet" (click)="usage.refresh()">Try again</button>
+    </div>
+  }
+  @if (usage.value(); as shown) {
+    <section class="card">
+      <dl class="metrics">
+        <div>
+          <dt>Used this month</dt>
+          <dd data-testid="used">
+            {{ shown.summary.usedUnits | number }} <small>{{ unit() }}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Requests allowed</dt>
+          <dd>{{ shown.summary.acceptedRequests | number }}</dd>
+        </div>
+        <div>
+          <dt>Refused at the limit</dt>
+          <dd>{{ shown.summary.refusedRequests | number }}</dd>
+        </div>
+        <div>
+          <dt>Customers</dt>
+          <dd>{{ shown.summary.customers.total | number }}</dd>
+        </div>
+      </dl>
+      <p class="hint" role="status" data-testid="freshness">
+        @if (shown.summary.pendingUnits > 0) {
+          {{ shown.summary.pendingUnits | number }} {{ unit() }} are counted but not yet in the
+          chart. This page updates by itself.
+        } @else if (shown.summary.lastProcessedAt) {
+          Everything is recorded. Last recorded
+          {{ shown.summary.lastProcessedAt | date: 'medium' }}.
+        } @else {
+          No usage in this month.
+        }
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Day by day</h2>
+      <p class="hint">Days and months follow UTC, so late-night usage can fall on another day.</p>
+      <app-daily-chart [days]="shown.days" [unit]="unit()" />
+    </section>
+
+    <section>
+      <h2>Customers, closest to their limit first</h2>
+      @if (shown.summary.customers.items.length > 0) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Customer</th>
+                <th scope="col">Used</th>
+                <th scope="col" class="number">Left</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (customer of shown.summary.customers.items; track customer.customerId) {
+                <tr>
+                  <td>{{ customer.displayName || customer.externalId }}</td>
+                  <td>
+                    <progress
+                      [value]="customer.usedUnits"
+                      [max]="customer.quotaLimit"
+                      [attr.aria-label]="'Used by ' + customer.externalId"
+                    ></progress>
+                    {{ customer.usedUnits | number }} of {{ customer.quotaLimit | number }}
+                  </td>
+                  <td class="number">
+                    {{ customer.quotaLimit - customer.usedUnits | number }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="shown.summary.customers" (go)="customerPage.set($event)" />
+        <p class="hint">
+          Limits start again on {{ shown.summary.resetsAt | date: 'd MMMM' : 'UTC' }} (UTC).
+        </p>
+      } @else {
+        <p class="hint">No customer has a plan with this meter in this month.</p>
+      }
+    </section>
+
+    <section>
+      <h2>Requests</h2>
+      <div class="field filters">
+        <label for="request-status">Show</label>
+        <select id="request-status" #filter (change)="setStatus(filter.value)">
+          <option value="">All requests</option>
+          <option value="ACCEPTED">Allowed</option>
+          <option value="QUOTA_EXCEEDED">Refused at the limit</option>
+        </select>
+      </div>
+      @if (shown.requests.items.length > 0) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">Customer</th>
+                <th scope="col" class="number">Amount</th>
+                <th scope="col">Answer</th>
+                <th scope="col">Records</th>
+                <th scope="col">Operation ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (request of shown.requests.items; track request.id) {
+                <tr>
+                  <td>{{ request.decidedAt | date: 'd MMM, HH:mm:ss' }}</td>
+                  <td>{{ request.customerId }}</td>
+                  <td class="number">{{ request.units | number }}</td>
+                  <td><app-status-badge [status]="request.status" /></td>
+                  <td>{{ progress(request) }}</td>
+                  <td>
+                    <code>{{ request.operationId }}</code>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="shown.requests" (go)="requestPage.set($event)" />
+      } @else {
+        <p class="hint">No requests to show.</p>
+      }
+      <p class="hint">
+        Requests refused for being too fast are not kept, so they are not listed here.
+      </p>
+    </section>
+  } @else if (usage.busy()) {
+    <p class="hint" role="status">Loading usage</p>
+  }
+}
