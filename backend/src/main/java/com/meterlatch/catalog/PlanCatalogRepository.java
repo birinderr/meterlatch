@@ -20,6 +20,9 @@ public class PlanCatalogRepository {
             SELECT p.id, p.key, p.name, p.status, p.created_at,
                    (SELECT MAX(v.version) FROM control.plan_versions v
                     WHERE v.plan_id = p.id AND v.status = 'PUBLISHED') AS published_version,
+                   (SELECT v.id FROM control.plan_versions v
+                    WHERE v.plan_id = p.id AND v.status = 'PUBLISHED'
+                    ORDER BY v.version DESC LIMIT 1) AS published_version_id,
                    (SELECT MAX(v.version) FROM control.plan_versions v
                     WHERE v.plan_id = p.id AND v.status = 'DRAFT') AS draft_version
             FROM control.plans p
@@ -189,6 +192,7 @@ public class PlanCatalogRepository {
                 rs.getString("name"),
                 rs.getString("status"),
                 rs.getObject("published_version", Integer.class),
+                rs.getObject("published_version_id", UUID.class),
                 rs.getObject("draft_version", Integer.class),
                 rs.getTimestamp("created_at").toInstant()
         );
@@ -225,6 +229,7 @@ public class PlanCatalogRepository {
             String name,
             String status,
             Integer publishedVersion,
+            UUID publishedVersionId,
             Integer draftVersion,
             Instant createdAt
     ) {

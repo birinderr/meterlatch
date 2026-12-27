@@ -70,6 +70,8 @@ class PlanVersionIT extends PostgresIntegrationTest {
 
         assertThat(quota(plan, 1)).isEqualTo(100);
         assertThat(quota(plan, 2)).isEqualTo(250);
+        assertThat(owner.ok(owner.get(plan)).get("plan").get("publishedVersionId").asString())
+                .isEqualTo(Operator.id(version(plan, 2)));
     }
 
     @Test
