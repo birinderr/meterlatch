@@ -1,15 +1,16 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
 import { ControlApi } from './control-api';
-import { Meter, PlanSummary, Project, Workspace } from './control-models';
+import { Meter, PlanSummary, Project, ProjectKey, Workspace } from './control-models';
 
 interface Catalog {
   meters: Meter[];
   plans: PlanSummary[];
+  keys: ProjectKey[];
   hasCustomerOnPlan: boolean;
 }
 
-const EMPTY_CATALOG: Catalog = { meters: [], plans: [], hasCustomerOnPlan: false };
+const EMPTY_CATALOG: Catalog = { meters: [], plans: [], keys: [], hasCustomerOnPlan: false };
 /** Enough to answer "does any customer have a plan yet?" for the checklist. */
 const CUSTOMER_SAMPLE = 100;
 
@@ -29,6 +30,7 @@ export class ProductStore {
   readonly loaded = this.loadedState.asReadonly();
   readonly meters = computed(() => this.catalogState().meters);
   readonly plans = computed(() => this.catalogState().plans);
+  readonly keys = computed(() => this.catalogState().keys);
   readonly hasCustomerOnPlan = computed(() => this.catalogState().hasCustomerOnPlan);
   readonly activeMeters = computed(() =>
     this.meters().filter((meter) => meter.status === 'ACTIVE'),
@@ -36,6 +38,8 @@ export class ProductStore {
   readonly assignablePlans = computed(() =>
     this.plans().filter((plan) => plan.status === 'ACTIVE' && plan.publishedVersionId !== null),
   );
+
+  readonly hasWorkingKey = computed(() => this.keys().some((key) => key.status === 'ACTIVE'));
 
   /** Forgets the previous person's data before loading, so nothing carries over between accounts. */
   open(): Observable<unknown> {
@@ -91,6 +95,7 @@ export class ProductStore {
     return forkJoin({
       meters: this.api.meters(project),
       plans: this.api.plans(project),
+      keys: this.api.keys(project),
       hasCustomerOnPlan: this.api
         .customers(project, '', 0, CUSTOMER_SAMPLE)
         .pipe(map((page) => page.items.some((customer) => customer.currentPlanName !== null))),

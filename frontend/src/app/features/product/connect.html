@@ -1,0 +1,142 @@
+<h1>Connect your app</h1>
+<p class="lead">
+  Your app asks MeterLatch before each piece of work. MeterLatch counts it, or says the customer has
+  reached their limit.
+</p>
+
+@if (created(); as fresh) {
+  <section class="card stack" data-testid="new-key">
+    <h2>Copy your key now</h2>
+    <p>This is the only time you will see it. Keep it on your server, like a password.</p>
+    <code class="wrap" data-testid="secret">{{ fresh.secret }}</code>
+    <div class="actions">
+      <button type="button" (click)="copy('key', fresh.secret)">Copy key</button>
+      <button type="button" class="button-quiet" (click)="created.set(null)">
+        I have saved it
+      </button>
+      <span class="hint" role="status">{{
+        copied() === 'key'
+          ? 'Copied'
+          : copied() === 'key-failed'
+            ? 'Could not copy. Select the key and copy it yourself.'
+            : ''
+      }}</span>
+    </div>
+  </section>
+}
+
+<section>
+  @if (revoking.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (store.keys().length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Starts with</th>
+            <th scope="col">Can do</th>
+            <th scope="col">Ends</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Change</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (key of store.keys(); track key.id) {
+            <tr>
+              <td>{{ key.label }}</td>
+              <td>
+                <code>{{ key.prefix }}</code>
+              </td>
+              <td>{{ scopeNames(key) }}</td>
+              <td>{{ key.expiresAt ? (key.expiresAt | date: 'mediumDate') : 'Never' }}</td>
+              <td><app-status-badge [status]="key.status" /></td>
+              <td>
+                @if (confirming() === key.id) {
+                  <button type="button" [disabled]="revoking.busy()" (click)="revoke(key)">
+                    Yes, revoke
+                  </button>
+                  <button type="button" class="button-quiet" (click)="confirming.set(null)">
+                    Keep it
+                  </button>
+                } @else if (key.status === 'ACTIVE') {
+                  <button
+                    type="button"
+                    class="button-quiet"
+                    [disabled]="revoking.busy()"
+                    (click)="confirming.set(key.id)"
+                  >
+                    Revoke<span class="visually-hidden"> {{ key.label }}</span>
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">
+      A revoked key stops working at once and cannot come back. To replace a key, create the new one
+      and switch your app over before revoking the old one.
+    </p>
+  } @else {
+    <p class="hint">No keys yet. Create the first one below.</p>
+  }
+</section>
+
+<section>
+  <form class="card stack" [formGroup]="form" (ngSubmit)="create()">
+    <h2>Create a key</h2>
+    <div class="field">
+      <label for="key-label">Name</label>
+      <input id="key-label" formControlName="label" placeholder="Production server" />
+    </div>
+    <label><input type="checkbox" formControlName="admit" /> Check and count usage</label>
+    <label><input type="checkbox" formControlName="read" /> Read how much is left</label>
+    <div class="field">
+      <label for="key-expiry">Ends</label>
+      <select id="key-expiry" formControlName="expiresInDays">
+        <option value="">When I revoke it</option>
+        <option value="30">After 30 days</option>
+        <option value="90">After 90 days</option>
+        <option value="365">After a year</option>
+      </select>
+    </div>
+    @if (creating.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    <div class="actions">
+      <button
+        type="submit"
+        [disabled]="form.invalid || !(form.value.admit || form.value.read) || creating.busy()"
+      >
+        Create key
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="card" data-testid="example">
+  <h2>Send your first request</h2>
+  <p>
+    Use the customer ID your own system has. Give each piece of work its own operation ID, and send
+    the same one again if you have to retry: it is counted once.
+  </p>
+  <pre class="code-block"><code>{{ example() }}</code></pre>
+  <div class="actions">
+    <button type="button" class="button-quiet" (click)="copy('example', example())">
+      Copy example
+    </button>
+    <span class="hint" role="status">{{
+      copied() === 'example'
+        ? 'Copied'
+        : copied() === 'example-failed'
+          ? 'Could not copy. Select the text and copy it yourself.'
+          : ''
+    }}</span>
+  </div>
+  <p class="hint">
+    Call it from your server only. A key inside a web page or a mobile app can be read by anyone.
+  </p>
+</section>

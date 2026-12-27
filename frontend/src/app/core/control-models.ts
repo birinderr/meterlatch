@@ -81,5 +81,23 @@ export interface Assignment {
   state: 'ACTIVE' | 'SCHEDULED' | 'PAST';
 }
 
+export type KeyScope = 'ADMIT' | 'READ';
+
+export interface ProjectKey {
+  id: string;
+  label: string;
+  prefix: string;
+  scopes: KeyScope[];
+  status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+/** `secret` is sent once and cannot be read again. */
+export interface CreatedKey {
+  secret: string;
+  key: ProjectKey;
+}
+
 /** CURRENT is only for a customer without a plan; everyone else changes from next month. */
 export type EffectiveFrom = 'CURRENT' | 'NEXT';

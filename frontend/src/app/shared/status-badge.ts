@@ -17,6 +17,8 @@ const STATUSES: Record<string, { label: string; tone: Tone }> = {
   ACTIVE: { label: 'Active', tone: 'good' },
   ARCHIVED: { label: 'Archived', tone: 'neutral' },
   DISABLED: { label: 'Disabled', tone: 'bad' },
+  EXPIRED: { label: 'Expired', tone: 'neutral' },
+  REVOKED: { label: 'Revoked', tone: 'neutral' },
   SCHEDULED: { label: 'Scheduled', tone: 'wait' },
   PAST: { label: 'Past', tone: 'neutral' },
   UNKNOWN_RESULT: { label: 'No known result', tone: 'neutral' },

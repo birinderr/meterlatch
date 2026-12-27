@@ -89,3 +89,16 @@ app-draft-editor {
   accent-color: var(--accent);
   vertical-align: -0.125rem;
 }
+
+.code-block {
+  overflow-x: auto;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.code-block code {
+  padding: 0;
+  background: none;
+}

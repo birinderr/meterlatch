@@ -3,13 +3,16 @@ import { inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, map, Observable, tap, throwError, timeout } from 'rxjs';
 import {
   Assignment,
+  CreatedKey,
   Customer,
   EffectiveFrom,
+  KeyScope,
   LimitInput,
   Meter,
   PlanDetails,
   PlanSummary,
   Project,
+  ProjectKey,
   SignedIn,
   Workspace,
 } from './control-models';
@@ -156,6 +159,23 @@ export class ControlApi {
       planVersionId,
       effective,
     });
+  }
+
+  keys(project: Project): Observable<ProjectKey[]> {
+    return this.items(`${path(project)}/keys`);
+  }
+
+  createKey(
+    project: Project,
+    label: string,
+    scopes: KeyScope[],
+    expiresInDays: number | null,
+  ): Observable<CreatedKey> {
+    return this.send('POST', `${path(project)}/keys`, { label, scopes, expiresInDays });
+  }
+
+  revokeKey(project: Project, keyId: string): Observable<ProjectKey> {
+    return this.send('POST', `${path(project)}/keys/${keyId}/revoke`, {});
   }
 
   private items<T>(listPath: string): Observable<T[]> {

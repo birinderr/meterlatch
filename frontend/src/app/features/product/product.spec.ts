@@ -6,7 +6,14 @@ import { of, throwError } from 'rxjs';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { ControlApi } from '../../core/control-api';
-import { Assignment, Customer, PlanDetails, PlanVersion, Project } from '../../core/control-models';
+import {
+  Assignment,
+  Customer,
+  PlanDetails,
+  PlanVersion,
+  Project,
+  ProjectKey,
+} from '../../core/control-models';
 
 const PROJECT: Project = {
   id: 'p1',
@@ -30,6 +37,15 @@ const CUSTOMER: Customer = {
   status: 'ACTIVE',
   currentPlanName: null,
   currentPlanVersion: null,
+};
+const KEY: ProjectKey = {
+  id: 'k1',
+  label: 'Server',
+  prefix: 'mlk_abc123',
+  scopes: ['ADMIT', 'READ'],
+  status: 'ACTIVE',
+  createdAt: '2026-12-01T00:00:00Z',
+  expiresAt: null,
 };
 const DRAFT: PlanVersion = { id: 'v1', version: 1, status: 'DRAFT', publishedAt: null, limits: [] };
 
@@ -74,6 +90,9 @@ describe('Product setup', () => {
     customers: vi.fn(),
     assignments: vi.fn(),
     assign: vi.fn(),
+    keys: vi.fn(),
+    createKey: vi.fn(),
+    revokeKey: vi.fn(),
   };
 
   beforeEach(() => {
@@ -89,6 +108,7 @@ describe('Product setup', () => {
     api.meters.mockReturnValue(of([METER]));
     api.plans.mockReturnValue(of([]));
     api.customers.mockReturnValue(of(page([])));
+    api.keys.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -177,13 +197,14 @@ describe('Product setup', () => {
     await press('Create product');
 
     expect(api.createProject).toHaveBeenCalledWith('w1', 'docs-api', 'Docs API');
-    expect(root.querySelector('.lead')?.textContent).toContain('2 of 4');
+    expect(root.querySelector('.lead')?.textContent).toContain('2 of 5');
   });
 
-  it('says that plans are not enforced yet and hides the demo status', async () => {
+  it('counts a working key as the last step and hides the demo status', async () => {
+    api.keys.mockReturnValue(of([KEY]));
     const { root } = await open('/product');
 
-    expect(root.textContent).toContain('not enforced yet');
+    expect(root.querySelector('.checklist li:last-child')?.textContent).toContain('Done');
     expect(root.querySelector('[data-testid=mode]')).toBeNull();
   });
 
@@ -259,6 +280,35 @@ describe('Product setup', () => {
     await press(label);
 
     expect(api.assign).toHaveBeenCalledWith(PROJECT, 'c1', 'v1', effective);
+  });
+
+  it('shows a new key once, even if the list cannot be reloaded', async () => {
+    const { root, type, press } = await open('/product/connect');
+    api.createKey.mockReturnValue(of({ secret: 'mlk_the-whole-key', key: KEY }));
+    api.keys.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    await type('key-label', 'Server');
+    await press('Create key');
+
+    expect(api.createKey).toHaveBeenCalledWith(PROJECT, 'Server', ['ADMIT', 'READ'], null);
+    expect(root.querySelector('[data-testid=secret]')?.textContent).toBe('mlk_the-whole-key');
+    expect(root.querySelector('[data-testid=example]')?.textContent).not.toContain('mlk_');
+
+    await press('I have saved it');
+    expect(root.textContent).not.toContain('mlk_the-whole-key');
+  });
+
+  it('revokes a key only after confirming', async () => {
+    api.keys.mockReturnValue(of([KEY]));
+    api.revokeKey.mockReturnValue(of({ ...KEY, status: 'REVOKED' }));
+    const { root, press } = await open('/product/connect');
+    await press('Revoke');
+    expect(api.revokeKey).not.toHaveBeenCalled();
+    api.keys.mockReturnValue(of([{ ...KEY, status: 'REVOKED' }]));
+    await press('Yes, revoke');
+
+    expect(api.revokeKey).toHaveBeenCalledWith(PROJECT, 'k1');
+    expect(root.querySelector('tbody')?.textContent).toContain('Revoked');
+    expect(() => button(root, 'Revoke')).toThrow();
   });
 
   it('shows nothing from the previous account after signing out', async () => {

@@ -63,6 +63,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/product/customers').then((module) => module.Customers),
       },
+      {
+        path: 'connect',
+        title: 'Connect your app | MeterLatch',
+        loadComponent: () => import('./features/product/connect').then((module) => module.Connect),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

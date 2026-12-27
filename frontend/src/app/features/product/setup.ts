@@ -37,8 +37,8 @@ interface Step {
       }
     </ol>
     <p class="hint">
-      Your plans are saved but not enforced yet. Connecting your own app with an API key, so that
-      these limits apply to real requests, is the next part being built.
+      Plans apply to every request your app checks with MeterLatch. A chart of what each customer
+      has used is the next part being built.
     </p>
   `,
 })
@@ -72,6 +72,13 @@ export class Setup {
       done: this.store.hasCustomerOnPlan(),
       link: '/product/customers',
       action: 'Customers',
+    },
+    {
+      title: 'Connect your app',
+      text: 'Create a key so your app can ask before each piece of work.',
+      done: this.store.hasWorkingKey(),
+      link: '/product/connect',
+      action: 'Connect',
     },
   ]);
   protected readonly doneCount = computed(() => this.steps().filter((step) => step.done).length);
