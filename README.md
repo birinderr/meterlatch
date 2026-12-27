@@ -251,6 +251,7 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 
 - A guest visit is a real workspace of type `GUEST`, added by migration `V7`. It is not the v1 demo tenant. The same meters, plans, quota, rate limit, and records apply.
 - The visit uses an ordinary session token, kept in memory. The guest user cannot create a second workspace, and the caps are enforced on the server.
-- Playground requests do not put a project key in the browser. The server admits them with a key whose secret is never returned, through the same admission service as a customer's app.
-- Holding a record back only delays that guest's own outbox row. Letting it through publishes the original event.
+- Playground requests do not put a project key in the browser. The server admits them with a key whose secret is never returned, through the same admission service as a customer's app. A signed-in owner can use the same playground on their own product.
+- Holding a record back only delays that guest's own outbox row. Letting it through publishes the original event. A late event cannot recreate a guest workspace after cleanup has deleted it.
+- Migration `V8` records which product a playground attempt belongs to.
 - New visits share hourly and daily Redis limits, and those limits fail closed. There is still no per-IP limit.

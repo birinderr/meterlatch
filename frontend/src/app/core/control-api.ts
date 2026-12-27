@@ -79,8 +79,16 @@ export class ControlApi {
     project: Project,
     kind: string,
     operations: number,
+    customerId: string,
+    meterKey: string,
   ): Observable<PlaygroundRun> {
-    return this.send('POST', `${path(project)}/playground/runs`, { kind, operations, units: 1 });
+    return this.send('POST', `${path(project)}/playground/runs`, {
+      kind,
+      operations,
+      units: 1,
+      customerId,
+      meterKey,
+    });
   }
 
   playgroundAttempts(project: Project): Observable<PlaygroundAttempt[]> {

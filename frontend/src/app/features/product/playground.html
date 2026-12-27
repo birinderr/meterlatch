@@ -1,13 +1,20 @@
 <h1>Playground</h1>
-<p class="lead">
-  These buttons send real requests for the sample customer. The allowance is 3 document analyses
-  this month. Nothing here is a made-up chart.
-</p>
+@if (store.guest()) {
+  <p class="lead">
+    These buttons send real requests for the sample customer. The allowance is 3 document analyses
+    this month. Nothing here is a made-up chart.
+  </p>
+} @else {
+  <p class="lead">
+    These buttons send real requests for {{ customerId() || 'a customer' }} on
+    {{ meterKey() || 'a meter' }}. They use a key that stays on the server. The quota still applies.
+  </p>
+}
 
-@if (!store.guest()) {
+@if (!ready()) {
   <div class="notice" role="status">
-    <p>The playground is for a guest visit, so a signed-in product is not filled with test requests.</p>
-    <a routerLink="/product/connect">Connect your own app</a>
+    <p>Add a meter, put a customer on a plan, and create a key that can admit requests.</p>
+    <a routerLink="/product/connect">Connect your app</a>
   </div>
 } @else {
   <div class="actions">
@@ -18,16 +25,21 @@
     <button type="button" [disabled]="action.busy()" (click)="send('BURST', 5)">
       Send 5 requests at once
     </button>
-    <button type="button" [disabled]="action.busy()" (click)="send('DELAY', 1)">
-      Hold one record back
-    </button>
+    @if (store.guest()) {
+      <button type="button" [disabled]="action.busy()" (click)="send('DELAY', 1)">
+        Hold one record back
+      </button>
+    }
   </div>
   @if (action.problem(); as problem) {
     <p class="form-error" role="alert">{{ problem }}</p>
   }
   @if (run(); as result) {
     <p class="hint" role="status">
-      {{ result.attemptsLeft }} requests left in this visit. This run took {{ result.durationMs }} ms.
+      @if (result.attemptsLeft >= 0) {
+        {{ result.attemptsLeft }} requests left in this visit.
+      }
+      This run took {{ result.durationMs }} ms.
     </p>
     <div class="table-wrap">
       <table>

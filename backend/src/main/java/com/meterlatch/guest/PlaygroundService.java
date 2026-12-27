@@ -68,7 +68,11 @@ public class PlaygroundService {
     }
 
     public RunResult run(OperatorPrincipal operator, UUID workspaceId, UUID projectId, RunRequest request) {
-        requireGuestOwner(operator, workspaceId, projectId);
+        requireOwner(operator, workspaceId, projectId);
+        boolean guest = guests.isGuest(workspaceId);
+        if (!guest && "DELAY".equals(request.kind())) {
+            throw ApiException.invalid("Holding a record back is only for a guest visit");
+        }
         int operations = request.operations() == null ? 1 : request.operations();
         if (operations < 1 || operations > properties.maxOperationsPerRun()) {
             throw ApiException.invalid("operations must be between 1 and " + properties.maxOperationsPerRun());
@@ -77,8 +81,11 @@ public class PlaygroundService {
         if (units < 1 || units > ProjectAdmitRequest.MAX_UNITS) {
             throw ApiException.invalid("units must be between 1 and " + ProjectAdmitRequest.MAX_UNITS);
         }
-        String customer = blankTo(request.customerId(), "sample-customer");
-        String meter = blankTo(request.meterKey(), "document_analyses");
+        String customer = blankTo(request.customerId(), guest ? "sample-customer" : "");
+        String meter = blankTo(request.meterKey(), guest ? "document_analyses" : "");
+        if (customer.isEmpty() || meter.isEmpty()) {
+            throw ApiException.invalid("Choose a customer and a meter");
+        }
         if (!slots.tryAcquire()) {
             throw new ApiException(
                     HttpStatus.SERVICE_UNAVAILABLE,
@@ -87,7 +94,7 @@ public class PlaygroundService {
             );
         }
         try {
-            return runClaimed(workspaceId, projectId, request, operations, units, customer, meter);
+            return runClaimed(workspaceId, projectId, guest, request, operations, units, customer, meter);
         } finally {
             slots.release();
         }
@@ -95,11 +102,14 @@ public class PlaygroundService {
 
     public List<AttemptView> recent(OperatorPrincipal operator, UUID workspaceId, UUID projectId) {
         access.forReading(operator, workspaceId, projectId);
-        return guests.recent(workspaceId, 30).stream().map(PlaygroundService::view).toList();
+        return guests.recent(workspaceId, projectId, 30).stream().map(PlaygroundService::view).toList();
     }
 
     public ReleaseResult release(OperatorPrincipal operator, UUID workspaceId, UUID projectId, UUID eventId) {
-        requireGuestOwner(operator, workspaceId, projectId);
+        requireOwner(operator, workspaceId, projectId);
+        if (!guests.isGuest(workspaceId)) {
+            throw ApiException.notFound("Event was not found");
+        }
         boolean released = guests.release(workspaceId, eventId, clock.instant());
         if (!released && !guests.held(workspaceId, eventId, clock.instant())) {
             // Already on its way, or never held. Either way the visitor can keep watching.
@@ -109,16 +119,14 @@ public class PlaygroundService {
     }
 
     /** Ownership is checked in a short transaction. Admission must not hold the project lock. */
-    private void requireGuestOwner(OperatorPrincipal operator, UUID workspaceId, UUID projectId) {
+    private void requireOwner(OperatorPrincipal operator, UUID workspaceId, UUID projectId) {
         transaction.executeWithoutResult(status -> access.forChange(operator, workspaceId, projectId));
-        if (!guests.isGuest(workspaceId)) {
-            throw ApiException.invalid("The playground is only for a guest visit");
-        }
     }
 
     private RunResult runClaimed(
             UUID workspaceId,
             UUID projectId,
+            boolean guest,
             RunRequest request,
             int operations,
             int units,
@@ -126,28 +134,30 @@ public class PlaygroundService {
             String meter
     ) {
         int attempts = "RETRY".equals(request.kind()) ? 2 : operations;
-        if (!guests.claim(workspaceId, 1, attempts, properties.maxRuns(), properties.maxAttempts())) {
+        if (guest && !guests.claim(workspaceId, 1, attempts, properties.maxRuns(), properties.maxAttempts())) {
             throw new ApiException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     ErrorCodes.DEMO_LIMIT_REACHED,
                     "This visit has used its playground allowance"
             );
         }
-        UUID keyId = guests.playgroundKey(workspaceId)
-                .orElseThrow(() -> ApiException.notFound("Playground key was not found"));
+        UUID keyId = guest
+                ? guests.playgroundKey(workspaceId).orElseThrow(() -> ApiException.notFound("Playground key was not found"))
+                : guests.admitKey(projectId, clock.instant()).orElseThrow(() -> ApiException.invalid(
+                        "Create a key that can admit requests before using the playground"));
         IntegrationPrincipal caller = new IntegrationPrincipal(keyId, projectId, true, true, true);
         UUID runId = UUID.randomUUID();
         Instant started = clock.instant();
         List<AttemptView> results = "BURST".equals(request.kind())
-                ? burst(caller, workspaceId, runId, operations, units, customer, meter)
-                : sequential(caller, workspaceId, runId, request, operations, units, customer, meter);
-        GuestRepository.GuestRow usage = guests.usageByWorkspace(workspaceId);
+                ? burst(caller, workspaceId, projectId, runId, operations, units, customer, meter)
+                : sequential(caller, workspaceId, projectId, runId, request, operations, units, customer, meter);
+        GuestRepository.GuestRow usage = guest ? guests.usageByWorkspace(workspaceId) : null;
         return new RunResult(
                 runId,
                 request.kind() == null ? "ONE" : request.kind(),
                 results,
-                usage == null ? 0 : properties.maxRuns() - usage.runsUsed(),
-                usage == null ? 0 : properties.maxAttempts() - usage.attemptsUsed(),
+                usage == null ? -1 : properties.maxRuns() - usage.runsUsed(),
+                usage == null ? -1 : properties.maxAttempts() - usage.attemptsUsed(),
                 clock.instant().toEpochMilli() - started.toEpochMilli()
         );
     }
@@ -155,6 +165,7 @@ public class PlaygroundService {
     private List<AttemptView> sequential(
             IntegrationPrincipal caller,
             UUID workspaceId,
+            UUID projectId,
             UUID runId,
             RunRequest request,
             int operations,
@@ -165,14 +176,14 @@ public class PlaygroundService {
         List<AttemptView> results = new ArrayList<>();
         if ("RETRY".equals(request.kind())) {
             String operationId = operationId(request.operationId());
-            results.add(send(caller, workspaceId, runId, 1, operationId, customer, meter, units, false));
-            results.add(send(caller, workspaceId, runId, 2, operationId, customer, meter, units, false));
+            results.add(send(caller, workspaceId, projectId, runId, 1, operationId, customer, meter, units, false));
+            results.add(send(caller, workspaceId, projectId, runId, 2, operationId, customer, meter, units, false));
             return List.copyOf(results);
         }
         boolean hold = "DELAY".equals(request.kind());
         for (int sequence = 1; sequence <= operations; sequence++) {
             results.add(send(
-                    caller, workspaceId, runId, sequence, operationId(null), customer, meter, units, hold));
+                    caller, workspaceId, projectId, runId, sequence, operationId(null), customer, meter, units, hold));
         }
         return List.copyOf(results);
     }
@@ -180,6 +191,7 @@ public class PlaygroundService {
     private List<AttemptView> burst(
             IntegrationPrincipal caller,
             UUID workspaceId,
+            UUID projectId,
             UUID runId,
             int operations,
             int units,
@@ -190,14 +202,14 @@ public class PlaygroundService {
         for (int sequence = 1; sequence <= operations; sequence++) {
             int current = sequence;
             tasks.add(() -> send(
-                    caller, workspaceId, runId, current, operationId(null), customer, meter, units, false));
+                    caller, workspaceId, projectId, runId, current, operationId(null), customer, meter, units, false));
         }
         try {
             List<Future<AttemptView>> futures = burst.invokeAll(tasks, properties.runTimeoutSeconds(), TimeUnit.SECONDS);
             List<AttemptView> results = new ArrayList<>();
             for (int index = 0; index < futures.size(); index++) {
                 results.add(futures.get(index).isCancelled()
-                        ? unknown(workspaceId, runId, index + 1, customer, meter, units)
+                        ? unknown(workspaceId, projectId, runId, index + 1, customer, meter, units)
                         : futures.get(index).get());
             }
             return List.copyOf(results);
@@ -211,6 +223,7 @@ public class PlaygroundService {
     private AttemptView send(
             IntegrationPrincipal caller,
             UUID workspaceId,
+            UUID projectId,
             UUID runId,
             int sequence,
             String operationId,
@@ -255,15 +268,17 @@ public class PlaygroundService {
         AttemptRow row = new AttemptRow(
                 UUID.randomUUID(), workspaceId, runId, sequence, operationId, customer, meter, units,
                 status, code, decisionId, eventId, replayed, duration, retryAfter, clock.instant());
-        guests.insertAttempt(row);
+        guests.insertAttempt(row, projectId);
         return view(row);
     }
 
-    private AttemptView unknown(UUID workspaceId, UUID runId, int sequence, String customer, String meter, int units) {
+    private AttemptView unknown(
+            UUID workspaceId, UUID projectId, UUID runId, int sequence, String customer, String meter, int units
+    ) {
         AttemptRow row = new AttemptRow(
                 UUID.randomUUID(), workspaceId, runId, sequence, "timed-out", customer, meter, units,
                 null, "UNKNOWN_RESULT", null, null, false, null, null, clock.instant());
-        guests.insertAttempt(row);
+        guests.insertAttempt(row, projectId);
         return view(row);
     }
 

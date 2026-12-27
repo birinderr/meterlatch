@@ -229,18 +229,36 @@ public class GuestRepository {
                 .orElse(false);
     }
 
-    public void insertAttempt(AttemptRow row) {
+    /** An active key that may admit. The secret is not needed, and is never returned. */
+    public Optional<UUID> admitKey(UUID projectId, Instant now) {
+        return jdbcClient.sql("""
+                        SELECT id FROM control.integration_keys
+                        WHERE project_id = :projectId
+                          AND can_admit
+                          AND revoked_at IS NULL
+                          AND (expires_at IS NULL OR expires_at > :now)
+                        ORDER BY created_at, id
+                        LIMIT 1
+                        """)
+                .param("projectId", projectId)
+                .param("now", Timestamp.from(now))
+                .query(UUID.class)
+                .optional();
+    }
+
+    public void insertAttempt(AttemptRow row, UUID projectId) {
         jdbcClient.sql("""
                         INSERT INTO control.playground_attempts (
-                            id, workspace_id, run_id, sequence, operation_id, customer_id, meter_key, units,
+                            id, workspace_id, project_id, run_id, sequence, operation_id, customer_id, meter_key, units,
                             http_status, code, decision_id, event_id, replayed, duration_ms, retry_after, created_at
                         ) VALUES (
-                            :id, :workspaceId, :runId, :sequence, :operationId, :customerId, :meterKey, :units,
+                            :id, :workspaceId, :projectId, :runId, :sequence, :operationId, :customerId, :meterKey, :units,
                             :status, :code, :decisionId, :eventId, :replayed, :duration, :retryAfter, :createdAt
                         )
                         """)
                 .param("id", row.id())
                 .param("workspaceId", row.workspaceId())
+                .param("projectId", projectId)
                 .param("runId", row.runId())
                 .param("sequence", row.sequence())
                 .param("operationId", row.operationId())
@@ -266,9 +284,13 @@ public class GuestRepository {
                 .optional();
     }
 
-    public List<AttemptRow> recent(UUID workspaceId, int limit) {
-        return jdbcClient.sql(ATTEMPT + "WHERE workspace_id = :workspaceId ORDER BY created_at DESC, sequence LIMIT :limit")
+    public List<AttemptRow> recent(UUID workspaceId, UUID projectId, int limit) {
+        return jdbcClient.sql(ATTEMPT + """
+                        WHERE workspace_id = :workspaceId AND project_id = :projectId
+                        ORDER BY created_at DESC, sequence LIMIT :limit
+                        """)
                 .param("workspaceId", workspaceId)
+                .param("projectId", projectId)
                 .param("limit", limit)
                 .query(GuestRepository::mapAttempt)
                 .list();

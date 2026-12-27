@@ -7,14 +7,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 class GuestWorkspaceIT extends PostgresIntegrationTest {
 
@@ -32,6 +36,9 @@ class GuestWorkspaceIT extends PostgresIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
 
     @Test
     void aGuestCanUseTheProductAndCannotSeeAnotherVisit() {
@@ -103,6 +110,83 @@ class GuestWorkspaceIT extends PostgresIntegrationTest {
                 .query(Integer.class)
                 .single()).isZero();
         assertThat(count("STANDARD")).isEqualTo(realBefore);
+    }
+
+    @Test
+    void aLateEventCannotBringADeletedGuestBack() throws Exception {
+        JsonNode session = guest();
+        String token = session.get("token").asString();
+        String path = projectPath(session);
+        UUID workspace = UUID.fromString(session.get("workspaceId").asString());
+        UUID project = UUID.fromString(session.get("projectId").asString());
+        ApiHttpClient http = new ApiHttpClient(mapper, port);
+
+        var run = http.postJson(token, path + "/playground/runs", """
+                {"kind":"ONE","customerId":"sample-customer","meterKey":"document_analyses","units":1}
+                """);
+        assertThat(run.status()).as(run.body()).isEqualTo(200);
+        String payload = jdbc.sql("""
+                        SELECT payload FROM admission.outbox
+                        WHERE project_id = :projectId
+                        ORDER BY created_at
+                        LIMIT 1
+                        """)
+                .param("projectId", project)
+                .query(String.class)
+                .single();
+
+        jdbc.sql("UPDATE control.workspaces SET expires_at = now() - interval '1 hour' WHERE id = :id")
+                .param("id", workspace)
+                .update();
+        new GuestCleanup(
+                new GuestProperties(true, 45, 40, 40, 200, 1, 3, 3, 3, 5, 2, 8, 10, 40, 2, 6, 20, 45, 0, 10),
+                guests,
+                transactionManager,
+                Clock.systemUTC()
+        ).deleteExpired();
+        assertThat(countId("control.workspaces", workspace)).isZero();
+
+        kafkaTemplate.send("usage.accepted.v1", project.toString(), payload).get(10, TimeUnit.SECONDS);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(8)).untilAsserted(() -> {
+            assertThat(countId("control.workspaces", workspace)).isZero();
+            assertThat(countId("control.projects", project)).isZero();
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM metering.project_usage_ledger WHERE project_id = :id")
+                    .param("id", project)
+                    .query(Integer.class)
+                    .single()).isZero();
+        });
+    }
+
+    @Test
+    void anOwnerCanUseThePlaygroundAndCannotHoldARecordBack() {
+        Operator owner = Operator.register(mapper, port);
+        String project = owner.createProject();
+        owner.createMeter(project, "api_calls");
+        String version = owner.publishedVersion(project, "free", "api_calls", 3);
+        String customer = owner.createCustomer(project, "customer-1");
+        owner.ok(owner.post(customer + "/assignments", "{\"planVersionId\":\"" + version + "\",\"effective\":\"CURRENT\"}"));
+        owner.createKey(project, "\"ADMIT\"");
+
+        JsonNode run = owner.ok(owner.post(project + "/playground/runs", """
+                {"kind":"ONE","customerId":"customer-1","meterKey":"api_calls","units":1}
+                """));
+        assertThat(run.get("attempts").get(0).get("code").asString()).isEqualTo("ACCEPTED");
+        assertThat(run.get("attemptsLeft").asInt()).isEqualTo(-1);
+
+        owner.refused(
+                owner.post(project + "/playground/runs", """
+                        {"kind":"DELAY","customerId":"customer-1","meterKey":"api_calls","units":1}
+                        """),
+                400,
+                "INVALID_REQUEST"
+        );
+    }
+
+    private int countId(String table, UUID id) {
+        return jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE id = :id")
+                .param("id", id)
+                .query(Integer.class)
+                .single();
     }
 
     private JsonNode guest() {
