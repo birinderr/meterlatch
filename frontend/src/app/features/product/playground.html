@@ -1,0 +1,69 @@
+<h1>Playground</h1>
+<p class="lead">
+  These buttons send real requests for the sample customer. The allowance is 3 document analyses
+  this month. Nothing here is a made-up chart.
+</p>
+
+@if (!store.guest()) {
+  <div class="notice" role="status">
+    <p>The playground is for a guest visit, so a signed-in product is not filled with test requests.</p>
+    <a routerLink="/product/connect">Connect your own app</a>
+  </div>
+} @else {
+  <div class="actions">
+    <button type="button" [disabled]="action.busy()" (click)="send('ONE', 1)">Send one request</button>
+    <button type="button" [disabled]="action.busy()" (click)="send('RETRY', 1)">
+      Send the same request twice
+    </button>
+    <button type="button" [disabled]="action.busy()" (click)="send('BURST', 5)">
+      Send 5 requests at once
+    </button>
+    <button type="button" [disabled]="action.busy()" (click)="send('DELAY', 1)">
+      Hold one record back
+    </button>
+  </div>
+  @if (action.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (run(); as result) {
+    <p class="hint" role="status">
+      {{ result.attemptsLeft }} requests left in this visit. This run took {{ result.durationMs }} ms.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>
+          What happened
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Request</th>
+            <th scope="col">Result</th>
+            <th scope="col">What it means</th>
+            <th scope="col">Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (attempt of result.attempts; track attempt.id) {
+            <tr>
+              <td>{{ attempt.sequence }}</td>
+              <td>{{ attempt.replayed ? 'Repeated' : attempt.code }}</td>
+              <td>{{ meaning(attempt) }}</td>
+              <td>{{ attempt.durationMs === null ? '—' : attempt.durationMs + ' ms' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (held().length > 0) {
+      <p>
+        The request was allowed, but its record is waiting.
+        <a routerLink="/product/usage">Usage</a> will catch up after you let it through.
+      </p>
+      @for (attempt of held(); track attempt.id) {
+        <button type="button" class="button-quiet" [disabled]="action.busy()" (click)="release(attempt)">
+          Let this record through
+        </button>
+      }
+    }
+  }
+}

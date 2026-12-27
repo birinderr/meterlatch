@@ -40,6 +40,7 @@ export class ProductStore {
   readonly keys = computed(() => this.catalogState().keys);
   readonly hasCustomerOnPlan = computed(() => this.catalogState().hasCustomerOnPlan);
   readonly unreadAlerts = computed(() => this.catalogState().unreadAlerts);
+  readonly guest = computed(() => this.workspaces().some((workspace) => workspace.type === 'GUEST'));
   readonly activeMeters = computed(() =>
     this.meters().filter((meter) => meter.status === 'ACTIVE'),
   );

@@ -24,7 +24,9 @@ export class App {
     { initialValue: '' },
   );
   /** The demo's status and session do not apply to a real account, so they are hidden there. */
-  protected readonly playground = computed(() => !/^\/(account|product)/.test(this.url()));
+  protected readonly playground = computed(() =>
+    /^\/(stories|lab|events|reconciliation)/.test(this.url()),
+  );
   protected readonly storyName = computed(() => {
     const session = this.store.session();
     return session ? storyFor(session.scenario).name : '';

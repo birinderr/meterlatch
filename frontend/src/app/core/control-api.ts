@@ -8,6 +8,9 @@ import {
   CreatedKey,
   Customer,
   DayUsage,
+  GuestSession,
+  PlaygroundAttempt,
+  PlaygroundRun,
   EffectiveFrom,
   KeyScope,
   LimitInput,
@@ -59,6 +62,33 @@ export class ControlApi {
         this.signedInState.set(session.email);
       }),
     );
+  }
+
+  /** Starts a visit with no account. The token stays in memory, like a signed-in session. */
+  startGuest(): Observable<GuestSession> {
+    return this.http.post<GuestSession>(`${this.baseUrl}/guest/sessions`, {}).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
+      tap((session) => {
+        this.token = session.token;
+        this.signedInState.set('Guest visit');
+      }),
+    );
+  }
+
+  playgroundRun(
+    project: Project,
+    kind: string,
+    operations: number,
+  ): Observable<PlaygroundRun> {
+    return this.send('POST', `${path(project)}/playground/runs`, { kind, operations, units: 1 });
+  }
+
+  playgroundAttempts(project: Project): Observable<PlaygroundAttempt[]> {
+    return this.send('GET', `${path(project)}/playground/attempts`);
+  }
+
+  releaseHeldEvent(project: Project, eventId: string): Observable<unknown> {
+    return this.send('POST', `${path(project)}/playground/events/${eventId}/release`, {});
   }
 
   /** Forgets the session here even if the server cannot be told. */

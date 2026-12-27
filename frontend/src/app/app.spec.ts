@@ -38,7 +38,8 @@ describe('App', () => {
   }
 
   it.each([
-    ['/', 'Never oversell'],
+    ['/', 'Let each customer use what their plan allows'],
+    ['/stories', 'Never oversell'],
     ['/lab', 'everyday stories'],
     ['/events', 'Receipts'],
     ['/reconciliation', 'Check the books'],
@@ -46,10 +47,12 @@ describe('App', () => {
     const { page } = await open(path);
 
     expect(page.querySelector('h1')?.textContent).toContain(heading);
-    expect(page.querySelector('[data-testid=mode]')?.textContent).toContain('Not started');
+    if (path !== '/') {
+      expect(page.querySelector('[data-testid=mode]')?.textContent).toContain('Not started');
+    }
   });
 
-  it.each(['/', '/lab', '/events', '/reconciliation'])(
+  it.each(['/stories', '/lab', '/events', '/reconciliation'])(
     'labels simulated data on %s',
     async (path) => {
       const { page, settle } = await open(path);

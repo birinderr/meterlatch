@@ -16,9 +16,11 @@
         }
       </select>
     </div>
-    <button type="button" class="button-quiet" (click)="addingProject.set(!addingProject())">
-      {{ addingProject() ? 'Cancel' : 'Add a product' }}
-    </button>
+    @if (!store.guest()) {
+      <button type="button" class="button-quiet" (click)="addingProject.set(!addingProject())">
+        {{ addingProject() ? 'Cancel' : 'Add a product' }}
+      </button>
+    }
   }
   <span class="session-status">{{ api.signedInAs() }}</span>
   <button type="button" class="button-quiet" [disabled]="leaving.busy()" (click)="signOut()">
@@ -42,7 +44,10 @@
       routerLinkActive="active"
       [routerLinkActiveOptions]="{ exact: true }"
       ariaCurrentWhenActive="page"
-      >Setup</a
+      >Overview</a
+    >
+    <a routerLink="/product/playground" routerLinkActive="active" ariaCurrentWhenActive="page"
+      >Playground</a
     >
     <a routerLink="/product/usage" routerLinkActive="active" ariaCurrentWhenActive="page">Usage</a>
     <a routerLink="/product/alerts" routerLinkActive="active" ariaCurrentWhenActive="page"

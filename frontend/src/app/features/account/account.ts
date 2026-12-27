@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Action } from '../../core/action';
 import { ControlApi } from '../../core/control-api';
 
@@ -9,7 +9,7 @@ const MAX_PASSWORD_LENGTH = 72;
 
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './account.html',
 })
 export class Account {

@@ -10,6 +10,11 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     title: 'MeterLatch',
+    loadComponent: () => import('./features/landing/landing').then((module) => module.Landing),
+  },
+  {
+    path: 'stories',
+    title: 'Stories | MeterLatch',
     loadComponent: () => import('./features/overview/overview').then((module) => module.Overview),
   },
   {
@@ -46,6 +51,12 @@ export const routes: Routes = [
         pathMatch: 'full',
         title: 'Your product | MeterLatch',
         loadComponent: () => import('./features/product/setup').then((module) => module.Setup),
+      },
+      {
+        path: 'playground',
+        title: 'Playground | MeterLatch',
+        loadComponent: () =>
+          import('./features/product/playground').then((module) => module.Playground),
       },
       {
         path: 'usage',

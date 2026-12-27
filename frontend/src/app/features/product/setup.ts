@@ -15,7 +15,15 @@ interface Step {
   imports: [RouterLink],
   template: `
     <h1>{{ store.project()?.name }}</h1>
-    <p class="lead">{{ doneCount() }} of {{ steps().length }} setup steps done.</p>
+    @if (store.guest()) {
+      <p class="lead">
+        This is a real visit, already set up: one meter, a Free plan of 3 analyses, and one sample
+        customer. It disappears when the visit ends.
+        <a routerLink="/product/playground">Send a real request</a>.
+      </p>
+    } @else {
+      <p class="lead">{{ doneCount() }} of {{ steps().length }} setup steps done.</p>
+    }
     <ol class="checklist">
       @for (step of steps(); track step.title) {
         <li class="card" [class.step-done]="step.done">

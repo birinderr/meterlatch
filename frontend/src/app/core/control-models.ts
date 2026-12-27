@@ -7,6 +7,41 @@ export interface SignedIn {
   expiresAt: string;
 }
 
+/** A visit with no account. The starter product is already set up. */
+export interface GuestSession extends SignedIn {
+  workspaceId: string;
+  projectId: string;
+  runsAllowed: number;
+  attemptsAllowed: number;
+  meterKey: string;
+  customerId: string;
+  monthlyQuota: number;
+}
+
+export interface PlaygroundAttempt {
+  id: string;
+  sequence: number;
+  operationId: string;
+  customerId: string;
+  meterKey: string;
+  units: number;
+  httpStatus: number | null;
+  code: string | null;
+  eventId: string | null;
+  replayed: boolean;
+  durationMs: number | null;
+  retryAfter: number | null;
+}
+
+export interface PlaygroundRun {
+  runId: string;
+  kind: string;
+  attempts: PlaygroundAttempt[];
+  runsLeft: number;
+  attemptsLeft: number;
+  durationMs: number;
+}
+
 export interface Workspace {
   id: string;
   name: string;

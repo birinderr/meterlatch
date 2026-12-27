@@ -1,0 +1,56 @@
+<section class="hero landing">
+  <div class="hero-text">
+    <p class="eyebrow">Usage limits for the apps you build</p>
+    <h1>Let each customer use what their plan allows, and stop the next request when it is used up.</h1>
+    <p class="lead">
+      MeterLatch counts the work your product does for each customer. When someone has used their
+      monthly amount, the next request is refused. A request sent twice is counted once.
+    </p>
+    <div class="actions">
+      <a class="button button-large" routerLink="/account">Get started</a>
+      <button
+        type="button"
+        class="button button-large"
+        [disabled]="!liveReady() || starting.busy()"
+        (click)="tryLive()"
+      >
+        {{ starting.busy() ? 'Starting your visit' : 'Try live demo' }}
+      </button>
+      <a class="button button-quiet" routerLink="/account">Sign in</a>
+    </div>
+    @if (starting.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    @if (checked() && !liveReady()) {
+      <div class="notice notice-bad" role="status" data-testid="landing-offline">
+        <p>
+          <strong>OFFLINE SIMULATION.</strong> The live system is not reachable, so a real visit
+          cannot start. The stories below are a simulation in your browser, not live data.
+        </p>
+        <button type="button" class="button-quiet" (click)="check()">Retry live</button>
+        <a routerLink="/stories">Open the stories</a>
+      </div>
+    } @else if (!checked() && checking()) {
+      <p class="hint" role="status">Checking whether the live system is awake</p>
+    }
+    <p class="hint">
+      A visit needs no account. It is a real workspace that expires, and it cannot see anyone else.
+      <a routerLink="/stories">Or read the five stories</a>.
+    </p>
+  </div>
+</section>
+
+<section class="landing-points" aria-label="What you can try">
+  <article class="card">
+    <h2>A plan is a promise</h2>
+    <p>You choose what to count, and how much each plan allows in a month.</p>
+  </article>
+  <article class="card">
+    <h2>The limit is enforced</h2>
+    <p>Your app asks before each piece of work. Extra requests are refused, not guessed.</p>
+  </article>
+  <article class="card">
+    <h2>The records catch up</h2>
+    <p>Accepted work is written down. If a record is late, you can see it and replay it once.</p>
+  </article>
+</section>
