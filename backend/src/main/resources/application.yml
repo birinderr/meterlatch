@@ -99,6 +99,19 @@ meterlatch:
     max-page-size: 100
   cors:
     allowed-origins: ${METERLATCH_ALLOWED_ORIGINS:http://localhost:4200}
+  accounts:
+    registration-enabled: ${METERLATCH_REGISTRATION_ENABLED:false}
+    session-ttl-minutes: 720
+    max-login-attempts-per-account: 10
+    max-login-attempts-total: 300
+    login-window-seconds: 900
+    max-registrations-per-hour: 30
+    max-workspaces-per-user: 5
+    max-projects-per-workspace: 10
+    max-meters-per-project: 20
+    max-plans-per-project: 20
+    max-versions-per-plan: 50
+    max-customers-per-project: 1000
   demo:
     enabled: false
     session-ttl-minutes: 30

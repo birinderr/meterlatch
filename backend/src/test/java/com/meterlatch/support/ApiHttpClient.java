@@ -33,6 +33,14 @@ public final class ApiHttpClient {
         return send("POST", apiKey, path, json);
     }
 
+    public AdmitHttpClient.HttpResult putJson(String token, String path, String json) {
+        return send("PUT", token, path, json);
+    }
+
+    public AdmitHttpClient.HttpResult patchJson(String token, String path, String json) {
+        return send("PATCH", token, path, json);
+    }
+
     private AdmitHttpClient.HttpResult send(String method, String apiKey, String path, String body) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
@@ -44,10 +52,10 @@ public final class ApiHttpClient {
             if (apiKey != null) {
                 builder.header("Authorization", "Bearer " + apiKey);
             }
-            if ("POST".equals(method)) {
-                builder.POST(HttpRequest.BodyPublishers.ofString(body == null ? "" : body));
-            } else {
+            if ("GET".equals(method)) {
                 builder.GET();
+            } else {
+                builder.method(method, HttpRequest.BodyPublishers.ofString(body == null ? "" : body));
             }
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             return new AdmitHttpClient.HttpResult(
