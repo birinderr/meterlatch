@@ -2,7 +2,7 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Version 2, Phase 1. Developers can create an account and set up a product: meters, versioned plans, and customers. These plans are saved but **not enforced yet**; project API keys and enforcement come in Phase 2. The guest demo and the v1 API work as before.
+**Current status:** Version 2, Phase 2. Developers can set up a product, create a project key, and have their plans enforced on real requests from their own app. There is a small Java client and a separate example app. A usage dashboard and alerts come in Phase 3. The guest demo and the v1 API work as before.
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
 
@@ -44,7 +44,7 @@ Open [http://localhost:4200](http://localhost:4200). The API allows browser requ
 | Stories | One everyday story per scenario, listed below |
 | Receipts | Each accepted request from charged, to sent, to counted |
 | Check the books | Charged and recorded totals, missing events, and release or replay |
-| Your product | Sign in, then set up meters, plans, and customers |
+| Your product | Sign in, then set up meters, plans, customers, and keys for your app |
 
 | Story | What it demonstrates |
 | --- | --- |
@@ -77,9 +77,45 @@ CUSTOMER=$P/customers/$(post $P/customers '{"externalId":"customer-42"}' | jq -r
 post $CUSTOMER/assignments "{\"planVersionId\":\"$VERSION\",\"effective\":\"CURRENT\"}" | jq
 ```
 
+Then create a project key and send a request with it:
+
+```bash
+KEY=$(post $P/keys '{"label":"My server","scopes":["ADMIT","READ"]}' | jq -r .secret)   # shown once
+curl -sS -i "$API/usage/admit" -H "Authorization: Bearer $KEY" -H "Idempotency-Key: operation-0001" \
+  -H "Content-Type: application/json" -d '{"customerId":"customer-42","meterKey":"pages_processed","units":3}'
+curl -sS "$API/usage/customers/customer-42/meters/pages_processed" -H "Authorization: Bearer $KEY" | jq
+```
+
 New accounts are open in the `local` profile only. Elsewhere, set `METERLATCH_REGISTRATION_ENABLED=true` to open them.
 
-### Admit one unit
+### Connect a Java app
+
+`integrations/java-client` is a small client that needs only Java 21 and Jackson. It is not published anywhere, so install it locally first:
+
+```bash
+backend/mvnw -f integrations/java-client/pom.xml install
+```
+
+```java
+MeterLatchClient meterLatch = MeterLatchClient.builder("https://meterlatch.example.com", projectKey).build();
+
+switch (meterLatch.admit("customer-42", "pages_processed", 3, operationId)) {
+    case AdmitResult.Accepted ok -> doTheWork();
+    case AdmitResult.QuotaExceeded no -> tellTheCustomer(no.resetsAt());
+    case AdmitResult.RateLimited wait -> tryAgainAfter(wait.retryAfter());
+}
+```
+
+It retries network failures and `502`, `503`, `504` with the same operation ID, so a lost answer is not counted twice. If no answer arrives it throws, and the work should not be done.
+
+`examples/docapi` is a separate application that sells text analysis and uses the client. With the backend running in the `local` profile, this sets up a product with a quota of 3, starts DocAPI on port 8090, and uses it until it is refused:
+
+```bash
+backend/mvnw -f examples/docapi/pom.xml verify
+examples/docapi/smoke.sh
+```
+
+### Admit one unit with the v1 API
 
 The local profile seeds a synthetic DocumentAPI tenant. The API key is the local-only value in `.env.example`. The seeded plan allows 20 requests per 60-second window and 100 monthly units.
 
@@ -115,7 +151,11 @@ cd backend
 export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebrew/opt/openjdk@21)"
 ./mvnw verify
 
-cd ../frontend
+cd ..
+backend/mvnw -f integrations/java-client/pom.xml install
+backend/mvnw -f examples/docapi/pom.xml verify
+
+cd frontend
 npm ci
 npm test -- --watch=false
 npm run build
@@ -149,6 +189,20 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 - Each setup change locks its project, so racing edits and publishes are applied one at a time. Metering does not take this lock.
 - Every change is written to `control.audit_log` in the same transaction. There is no screen for it yet.
 - There is no email verification or password reset yet, and no way to invite other people to a workspace.
+
+### Project keys and enforcement
+
+- A project key works only on `/api/v2/usage`, and a person's session only on the rest of `/api/v2`. Keys are shown once and stored as hashes. Revoking one takes effect on the next request.
+- The usage endpoints send no CORS headers, because a project key must not be used from a browser.
+- Migration `V5` adds new tables next to the v1 ones and does not move v1 data. Both kinds of usage share one outbox, one relay, and one topic; events for projects have `schemaVersion` 2.
+- Deploy a consumer that understands version 2 before any server starts to produce it. An older consumer sends those events to the dead-letter topic.
+- A request takes a shared lock on its customer row, and a plan change or disabling takes an exclusive one. Requests do not block each other on this lock, and none is decided on a half-applied change.
+- The month's first request fixes the plan version and limit for that month.
+- A repeated operation ID returns the first answer, even after the plan or key has changed. A quota refusal is remembered too: once more quota is available, use a new operation ID.
+- The consumer counts a version 2 event only if it matches an accepted request in the database. Anything else goes to the dead-letter topic.
+- `GET /api/v2/usage/customers/...` is for display. Only `admit` may be used to allow work.
+- Units are counted when a request is accepted, before the work is done. There is no refund if the work then fails; retry it with the same operation ID.
+- Reconciliation covers v1 usage only. It comes to projects in Phase 3.
 
 ### Guest demo
 
