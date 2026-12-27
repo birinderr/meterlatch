@@ -2,7 +2,7 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Version 2, Phase 3. Developers can set up a product, enforce its plans on real requests from their own app, and then see the usage, get alerts near a limit, check that the records match, and recover a missing event. There is a small Java client and a separate example app. The guest demo and the v1 API work as before.
+**Current status:** Version 2, Phase 4. A visitor can try a real product without an account, send live requests in the playground, and then see the same usage, alerts, and records a signed-in developer sees. Developers can still set up their own product. The five stories and the v1 API are still here.
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
 
@@ -40,11 +40,11 @@ Open [http://localhost:4200](http://localhost:4200). The API allows browser requ
 
 | Screen | What it shows |
 | --- | --- |
-| Home | What MeterLatch does, in plain words, and the five stories |
+| Home | One sentence, then Get started, Try live demo, or Sign in |
 | Stories | One everyday story per scenario, listed below |
 | Receipts | Each accepted request from charged, to sent, to counted |
 | Check the books | Charged and recorded totals, missing events, and release or replay |
-| Your product | Sign in, then set up meters, plans, customers, and keys for your app |
+| Your product | A guest visit or a signed-in product: overview, playground, usage, alerts, customers, plans, keys, and records |
 
 | Story | What it demonstrates |
 | --- | --- |
@@ -57,6 +57,14 @@ Open [http://localhost:4200](http://localhost:4200). The API allows browser requ
 The animation replays the results returned by the API, one at a time and in request order. It is slowed down on purpose, and the page shows how long the run really took. Visitors who prefer reduced motion see the result at once. Turn on **Technical details** in the header for HTTP statuses, event IDs, and the raw totals.
 
 If the API cannot be reached, the app says so and offers an **offline simulation**. It runs only in the browser, is labelled on every screen, never starts by itself, and does not demonstrate PostgreSQL, Redis, or Kafka.
+
+### Try it without an account
+
+On the home page, choose **Try live demo**. That creates a guest workspace that expires, already filled with Docs API, one meter, a Free plan of 3 analyses, and one sample customer. Open **Playground** and send a request, send the same request twice, or send five at once. The answers are real admissions. Usage and Records show the same numbers afterwards.
+
+A guest visit is capped: one product, a few customers, and a small number of playground requests. It cannot open anyone else's workspace. When the visit ends, access stops immediately, and the workspace is deleted after a short grace period.
+
+If the live system cannot be reached, the home page says **OFFLINE SIMULATION** and does not start a visit. The stories can still be tried as a browser simulation, clearly labelled, and they are not mixed with a live workspace.
 
 ### Set up a product
 
@@ -238,3 +246,11 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 - Runs call the same admission service as real tenants. Results are measured, not scripted.
 - Expired sessions are rejected at once and deleted five minutes later. Late events for an expired session are ignored, so cleanup cannot be undone.
 - The hourly and daily limits are shared by all visitors. There is no per-IP limit, so one visitor could use up the shared allowance.
+
+### Guest visits and the playground
+
+- A guest visit is a real workspace of type `GUEST`, added by migration `V7`. It is not the v1 demo tenant. The same meters, plans, quota, rate limit, and records apply.
+- The visit uses an ordinary session token, kept in memory. The guest user cannot create a second workspace, and the caps are enforced on the server.
+- Playground requests do not put a project key in the browser. The server admits them with a key whose secret is never returned, through the same admission service as a customer's app.
+- Holding a record back only delays that guest's own outbox row. Letting it through publishes the original event.
+- New visits share hourly and daily Redis limits, and those limits fail closed. There is still no per-IP limit.
