@@ -47,6 +47,7 @@ public class OperatorSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/v2/auth/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v2/auth/register", "/api/v2/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v2/guest/sessions").permitAll()
                         .anyRequest().hasRole("OPERATOR")
                 )
                 .addFilterBefore(new OperatorSessionFilter(authService), UsernamePasswordAuthenticationFilter.class);

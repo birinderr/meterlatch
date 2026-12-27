@@ -113,6 +113,28 @@ meterlatch:
     max-versions-per-plan: 50
     max-customers-per-project: 1000
     max-active-keys-per-project: 10
+  guest:
+    enabled: false
+    ttl-minutes: 45
+    max-active-guests: 40
+    max-guests-per-hour: 40
+    max-guests-per-day: 200
+    max-projects: 1
+    max-meters: 3
+    max-plans: 3
+    max-versions: 3
+    max-customers: 5
+    max-active-keys: 2
+    max-runs: 8
+    max-operations-per-run: 10
+    max-attempts: 40
+    max-concurrent-runs: 2
+    burst-threads: 6
+    run-timeout-seconds: 20
+    defer-seconds: 45
+    cleanup-ms: 60000
+    cleanup-grace-minutes: 5
+    cleanup-batch-size: 10
   demo:
     enabled: false
     session-ttl-minutes: 30

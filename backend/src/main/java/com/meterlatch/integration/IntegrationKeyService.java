@@ -34,7 +34,7 @@ public class IntegrationKeyService {
     /** Enough to recognise a key in a list, far too little to guess the rest. */
     private static final int SHOWN_LENGTH = KEY_PREFIX.length() + 6;
 
-    private final AccountProperties limits;
+    private final com.meterlatch.guest.WorkspaceLimits limits;
     private final IntegrationKeyRepository keyRepository;
     private final ApiKeyHasher hasher;
     private final WorkspaceAccess access;
@@ -43,7 +43,7 @@ public class IntegrationKeyService {
     private final SecureRandom random = new SecureRandom();
 
     public IntegrationKeyService(
-            AccountProperties limits,
+            com.meterlatch.guest.WorkspaceLimits limits,
             IntegrationKeyRepository keyRepository,
             ApiKeyHasher hasher,
             WorkspaceAccess access,
@@ -86,10 +86,10 @@ public class IntegrationKeyService {
     ) {
         ProjectScope scope = access.forChange(operator, workspaceId, projectId);
         Instant now = clock.instant();
-        if (keyRepository.countUsable(projectId, now) >= limits.maxActiveKeysPerProject()) {
+        if (keyRepository.countUsable(projectId, now) >= limits.maxKeys(workspaceId)) {
             throw ApiException.conflict(
                     ErrorCodes.LIMIT_REACHED,
-                    "A project can have at most " + limits.maxActiveKeysPerProject() + " active keys; revoke one first"
+                    "A project can have at most " + limits.maxKeys(workspaceId) + " active keys; revoke one first"
             );
         }
         String rawKey = newKey();

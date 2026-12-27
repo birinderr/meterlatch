@@ -24,7 +24,7 @@ import java.util.UUID;
 @Service
 public class CustomerService {
 
-    private final AccountProperties limits;
+    private final com.meterlatch.guest.WorkspaceLimits limits;
     private final CustomerRepository customerRepository;
     private final AssignmentRepository assignmentRepository;
     private final PlanCatalogService planService;
@@ -33,7 +33,7 @@ public class CustomerService {
     private final Clock clock;
 
     public CustomerService(
-            AccountProperties limits,
+            com.meterlatch.guest.WorkspaceLimits limits,
             CustomerRepository customerRepository,
             AssignmentRepository assignmentRepository,
             PlanCatalogService planService,
@@ -72,10 +72,10 @@ public class CustomerService {
             OperatorPrincipal operator, UUID workspaceId, UUID projectId, String externalId, String displayName
     ) {
         ProjectScope scope = access.forChange(operator, workspaceId, projectId);
-        if (customerRepository.count(projectId) >= limits.maxCustomersPerProject()) {
+        if (customerRepository.count(projectId) >= limits.maxCustomers(workspaceId)) {
             throw ApiException.conflict(
                     ErrorCodes.LIMIT_REACHED,
-                    "A project can have at most " + limits.maxCustomersPerProject() + " customers"
+                    "A project can have at most " + limits.maxCustomers(workspaceId) + " customers"
             );
         }
         UUID id = UUID.randomUUID();

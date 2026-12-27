@@ -1,4 +1,6 @@
 # Guest demo in one process: API, outbox relay, and consumer. No local API key is seeded.
 meterlatch:
+  guest:
+    enabled: true
   demo:
     enabled: true

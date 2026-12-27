@@ -29,7 +29,7 @@ import java.util.UUID;
 @Service
 public class PlanCatalogService {
 
-    private final AccountProperties limits;
+    private final com.meterlatch.guest.WorkspaceLimits limits;
     private final PlanCatalogRepository planRepository;
     private final MeterRepository meterRepository;
     private final WorkspaceAccess access;
@@ -37,7 +37,7 @@ public class PlanCatalogService {
     private final Clock clock;
 
     public PlanCatalogService(
-            AccountProperties limits,
+            com.meterlatch.guest.WorkspaceLimits limits,
             PlanCatalogRepository planRepository,
             MeterRepository meterRepository,
             WorkspaceAccess access,
@@ -71,10 +71,10 @@ public class PlanCatalogService {
     @Transactional
     public PlanDetails create(OperatorPrincipal operator, UUID workspaceId, UUID projectId, String key, String name) {
         ProjectScope scope = access.forChange(operator, workspaceId, projectId);
-        if (planRepository.countPlans(projectId) >= limits.maxPlansPerProject()) {
+        if (planRepository.countPlans(projectId) >= limits.maxPlans(workspaceId)) {
             throw ApiException.conflict(
                     ErrorCodes.LIMIT_REACHED,
-                    "A project can have at most " + limits.maxPlansPerProject() + " plans"
+                    "A project can have at most " + limits.maxPlans(workspaceId) + " plans"
             );
         }
         UUID planId = UUID.randomUUID();
@@ -121,10 +121,10 @@ public class PlanCatalogService {
         if (versions.stream().anyMatch(VersionRow::draft)) {
             throw ApiException.conflict(ErrorCodes.DRAFT_EXISTS, "This plan already has a draft; edit or publish it");
         }
-        if (versions.size() >= limits.maxVersionsPerPlan()) {
+        if (versions.size() >= limits.maxVersions(workspaceId)) {
             throw ApiException.conflict(
                     ErrorCodes.LIMIT_REACHED,
-                    "A plan can have at most " + limits.maxVersionsPerPlan() + " versions"
+                    "A plan can have at most " + limits.maxVersions(workspaceId) + " versions"
             );
         }
         int nextVersion = versions.stream().mapToInt(VersionRow::version).max().orElse(0) + 1;
@@ -156,6 +156,8 @@ public class PlanCatalogService {
         }
         planRepository.deleteDraftLimits(projectId, draft.id());
         for (LimitRequest limit : requested) {
+            limits.requireGuestPlan(
+                    workspaceId, limit.monthlyQuota(), limit.rateLimitRequests(), limit.rateWindowSeconds());
             planRepository.insertLimit(projectId, draft.id(), requireActiveMeter(projectId, limit.meterKey()).id(),
                     limit.monthlyQuota(), limit.rateLimitRequests(), limit.rateWindowSeconds());
         }

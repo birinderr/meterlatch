@@ -20,14 +20,14 @@ import java.util.UUID;
 @Service
 public class MeterService {
 
-    private final AccountProperties limits;
+    private final com.meterlatch.guest.WorkspaceLimits limits;
     private final MeterRepository meterRepository;
     private final WorkspaceAccess access;
     private final AuditLog auditLog;
     private final Clock clock;
 
     public MeterService(
-            AccountProperties limits,
+            com.meterlatch.guest.WorkspaceLimits limits,
             MeterRepository meterRepository,
             WorkspaceAccess access,
             AuditLog auditLog,
@@ -64,10 +64,10 @@ public class MeterService {
             String unitLabel
     ) {
         ProjectScope scope = access.forChange(operator, workspaceId, projectId);
-        if (meterRepository.count(projectId) >= limits.maxMetersPerProject()) {
+        if (meterRepository.count(projectId) >= limits.maxMeters(workspaceId)) {
             throw ApiException.conflict(
                     ErrorCodes.LIMIT_REACHED,
-                    "A project can have at most " + limits.maxMetersPerProject() + " meters"
+                    "A project can have at most " + limits.maxMeters(workspaceId) + " meters"
             );
         }
         UUID id = UUID.randomUUID();

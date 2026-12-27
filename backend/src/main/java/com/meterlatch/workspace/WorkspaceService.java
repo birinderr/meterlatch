@@ -20,6 +20,7 @@ import java.util.UUID;
 public class WorkspaceService {
 
     private final AccountProperties limits;
+    private final com.meterlatch.guest.WorkspaceLimits workspaceLimits;
     private final WorkspaceRepository workspaceRepository;
     private final ProjectRepository projectRepository;
     private final WorkspaceAccess access;
@@ -28,6 +29,7 @@ public class WorkspaceService {
 
     public WorkspaceService(
             AccountProperties limits,
+            com.meterlatch.guest.WorkspaceLimits workspaceLimits,
             WorkspaceRepository workspaceRepository,
             ProjectRepository projectRepository,
             WorkspaceAccess access,
@@ -35,6 +37,7 @@ public class WorkspaceService {
             Clock clock
     ) {
         this.limits = limits;
+        this.workspaceLimits = workspaceLimits;
         this.workspaceRepository = workspaceRepository;
         this.projectRepository = projectRepository;
         this.access = access;
@@ -49,6 +52,9 @@ public class WorkspaceService {
 
     @Transactional
     public WorkspaceView create(OperatorPrincipal operator, String name) {
+        if (workspaceLimits.guestUser(operator.userId())) {
+            throw ApiException.conflict(ErrorCodes.LIMIT_REACHED, "A guest visit cannot create another workspace");
+        }
         if (workspaceRepository.lockUserAndCountOwned(operator.userId()) >= limits.maxWorkspacesPerUser()) {
             throw limitReached("workspaces", limits.maxWorkspacesPerUser());
         }
@@ -80,8 +86,8 @@ public class WorkspaceService {
     public ProjectView createProject(OperatorPrincipal operator, UUID workspaceId, String slug, String name) {
         access.requireOwner(operator, workspaceId);
         workspaceRepository.lock(workspaceId);
-        if (projectRepository.count(workspaceId) >= limits.maxProjectsPerWorkspace()) {
-            throw limitReached("projects", limits.maxProjectsPerWorkspace());
+        if (projectRepository.count(workspaceId) >= workspaceLimits.maxProjects(workspaceId)) {
+            throw limitReached("projects", workspaceLimits.maxProjects(workspaceId));
         }
         UUID id = UUID.randomUUID();
         if (!projectRepository.insert(id, workspaceId, slug, name.trim(), clock.instant())) {

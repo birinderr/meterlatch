@@ -3,6 +3,8 @@ meterlatch:
     enabled: true
   accounts:
     registration-enabled: true
+  guest:
+    enabled: true
   demo:
     enabled: true
 

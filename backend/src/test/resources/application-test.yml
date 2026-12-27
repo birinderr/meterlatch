@@ -23,6 +23,10 @@ meterlatch:
     registration-enabled: true
     max-login-attempts-total: 10000
     max-registrations-per-hour: 10000
+  guest:
+    enabled: true
+    max-guests-per-hour: 1000
+    max-guests-per-day: 1000
   demo:
     enabled: true
     max-sessions-per-hour: 1000
