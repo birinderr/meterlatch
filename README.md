@@ -2,7 +2,7 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Version 2, Phase 2. Developers can set up a product, create a project key, and have their plans enforced on real requests from their own app. There is a small Java client and a separate example app. A usage dashboard and alerts come in Phase 3. The guest demo and the v1 API work as before.
+**Current status:** Version 2, Phase 3. Developers can set up a product, enforce its plans on real requests from their own app, and then see the usage, get alerts near a limit, check that the records match, and recover a missing event. There is a small Java client and a separate example app. The guest demo and the v1 API work as before.
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
 
@@ -87,6 +87,21 @@ curl -sS "$API/usage/customers/customer-42/meters/pages_processed" -H "Authoriza
 ```
 
 New accounts are open in the `local` profile only. Elsewhere, set `METERLATCH_REGISTRATION_ENABLED=true` to open them.
+
+### See usage and check the records
+
+The **Usage**, **Alerts** and **Records** pages show this in the app. Over HTTP, with `$P` and `$TOKEN` from above:
+
+| Request | Answer |
+| --- | --- |
+| `GET $P/usage/summary?meterId=&period=2026-12` | Month totals, and customers closest to their limit first |
+| `GET $P/usage/daily?meterId=&from=&to=` | Units per UTC day, at most 92 days |
+| `GET $P/usage/decisions?meterId=&customerId=&status=&period=` | Each request and how far its event has got |
+| `GET $P/customers/{id}/usage` | One customer's allowance on every meter |
+| `GET $P/alerts?unread=true`, `POST $P/alerts/{id}/read` | Alerts at 80% and 100% |
+| `GET $P/reconciliation?meterId=&period=` | Whether the records match, and what is missing |
+| `POST $P/reconciliation/{eventId}/replay` | Sends a missing event again |
+| `GET $P/audit` | Who changed what |
 
 ### Connect a Java app
 
@@ -187,7 +202,7 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 - A published plan version never changes. Editing a plan means publishing a new version, and customers stay on the version they were given.
 - A customer's plan never changes in the middle of a UTC month. The first plan starts at once; later changes start next month.
 - Each setup change locks its project, so racing edits and publishes are applied one at a time. Metering does not take this lock.
-- Every change is written to `control.audit_log` in the same transaction. There is no screen for it yet.
+- Every change is written to `control.audit_log` in the same transaction. The Records page shows it.
 - There is no email verification or password reset yet, and no way to invite other people to a workspace.
 
 ### Project keys and enforcement
@@ -202,7 +217,17 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 - The consumer counts a version 2 event only if it matches an accepted request in the database. Anything else goes to the dead-letter topic.
 - `GET /api/v2/usage/customers/...` is for display. Only `admit` may be used to allow work.
 - Units are counted when a request is accepted, before the work is done. There is no refund if the work then fails; retry it with the same operation ID.
-- Reconciliation covers v1 usage only. It comes to projects in Phase 3.
+
+### Usage reports, alerts and recovery
+
+- Reports are per meter, because units of different meters cannot be added. `usedUnits` is exact and comes from the quota tables. `projectedUnits`, the daily chart and the alerts arrive through Kafka and can lag.
+- The consumer writes the ledger row, monthly total, daily total and any alert in one transaction, and only for an event it has not seen before.
+- There is one alert per customer, meter, month and threshold (80% and 100%). Alerts appear in the app only; there is no email.
+- Reconciliation compares the quota, accepted requests, ledger, monthly total and daily totals for each customer before adding them up, so opposite errors cannot hide each other. An event missing for longer than the grace period (30 seconds by default) is `OVERDUE`.
+- "Send it again" puts the original event, with its original ID, back in the outbox. It never changes the quota, needs an owner, and is written to the history.
+- Requests refused by the rate limit are not stored, so they are not in the reports.
+- Days and months are UTC.
+- Migration `V6` fills the daily totals and alerts from existing usage. Stop consumers older than this version first: one that runs during or after the migration writes no daily totals or alerts.
 
 ### Guest demo
 
