@@ -27,6 +27,18 @@ public class ApiException extends RuntimeException {
         this.resetAt = resetAt;
     }
 
+    public static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCodes.INVALID_REQUEST, message);
+    }
+
+    public static ApiException notFound(String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, message);
+    }
+
+    public static ApiException conflict(String code, String message) {
+        return new ApiException(HttpStatus.CONFLICT, code, message);
+    }
+
     public HttpStatus status() {
         return status;
     }

@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -26,8 +27,17 @@ public class GlobalExceptionHandler {
         return error(ex.status(), ex.code(), ex.getMessage(), request, ex.retryAfterSeconds(), ex.resetAt());
     }
 
+    /** Names the first invalid field, so a form can explain what to fix. Never echoes the value. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleInvalidBody(MethodArgumentNotValidException ex, HttpServletRequest request) {
+        FieldError field = ex.getBindingResult().getFieldError();
+        String message = field == null
+                ? "Request is invalid"
+                : field.getField() + " " + field.getDefaultMessage();
+        return error(HttpStatus.BAD_REQUEST, ErrorCodes.INVALID_REQUEST, message, request, null, null);
+    }
+
     @ExceptionHandler({
-            MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
             MissingRequestHeaderException.class,
             MethodArgumentTypeMismatchException.class,
@@ -48,7 +58,9 @@ public class GlobalExceptionHandler {
         return error(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 ErrorCodes.DEPENDENCY_UNAVAILABLE,
-                "Admission result is uncertain; retry with the same idempotency key",
+                request.getRequestURI().startsWith("/api/v2/")
+                        ? "The service is temporarily unavailable; try again"
+                        : "Admission result is uncertain; retry with the same idempotency key",
                 request,
                 null,
                 null
