@@ -14,6 +14,11 @@ const STATUSES: Record<string, { label: string; tone: Tone }> = {
   QUOTA_EXCEEDED: { label: 'Quota reached', tone: 'bad' },
   RATE_LIMITED: { label: 'Rate limited', tone: 'wait' },
   IDEMPOTENCY_CONFLICT: { label: 'Key conflict', tone: 'bad' },
+  ACTIVE: { label: 'Active', tone: 'good' },
+  ARCHIVED: { label: 'Archived', tone: 'neutral' },
+  DISABLED: { label: 'Disabled', tone: 'bad' },
+  SCHEDULED: { label: 'Scheduled', tone: 'wait' },
+  PAST: { label: 'Past', tone: 'neutral' },
   UNKNOWN_RESULT: { label: 'No known result', tone: 'neutral' },
 };
 

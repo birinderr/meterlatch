@@ -1,0 +1,61 @@
+<div class="session-bar">
+  @if (store.project(); as project) {
+    <div class="field">
+      <label for="project">Product</label>
+      <select
+        id="project"
+        [value]="project.id"
+        [disabled]="loading.busy()"
+        #choice
+        (change)="choose(choice.value)"
+      >
+        @for (option of store.projects(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === project.id">
+            {{ option.name }}
+          </option>
+        }
+      </select>
+    </div>
+    <button type="button" class="button-quiet" (click)="addingProject.set(!addingProject())">
+      {{ addingProject() ? 'Cancel' : 'Add a product' }}
+    </button>
+  }
+  <span class="session-status">{{ api.signedInAs() }}</span>
+  <button type="button" class="button-quiet" [disabled]="leaving.busy()" (click)="signOut()">
+    Sign out
+  </button>
+</div>
+
+@if (loading.problem(); as problem) {
+  <div class="notice notice-bad" role="alert">
+    <p>{{ problem }}</p>
+    <button type="button" class="button-quiet" (click)="load()">Try again</button>
+  </div>
+}
+
+@if (store.loaded() && (addingProject() || !store.project())) {
+  <app-project-form (created)="addingProject.set(false)" />
+} @else if (store.project(); as project) {
+  <nav class="product-nav" aria-label="Product">
+    <a
+      routerLink="/product"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      >Setup</a
+    >
+    <a routerLink="/product/meters" routerLinkActive="active" ariaCurrentWhenActive="page"
+      >Meters</a
+    >
+    <a routerLink="/product/plans" routerLinkActive="active" ariaCurrentWhenActive="page">Plans</a>
+    <a routerLink="/product/customers" routerLinkActive="active" ariaCurrentWhenActive="page"
+      >Customers</a
+    >
+  </nav>
+  <!-- Tracking by ID rebuilds the page when the product changes, so no half-filled form carries over. -->
+  @for (shown of [project]; track shown.id) {
+    <router-outlet />
+  }
+} @else if (loading.busy()) {
+  <p class="hint" role="status">Loading your product</p>
+}

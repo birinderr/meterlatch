@@ -1,0 +1,83 @@
+<h1>Meters</h1>
+<p class="lead">A meter counts one thing your customers use, such as pages processed.</p>
+
+<section>
+  @if (changing.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (store.meters().length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Counted in</th>
+            <th scope="col">Key</th>
+            <th scope="col">Used by plans</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Change</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (meter of store.meters(); track meter.id) {
+            <tr>
+              <td>{{ meter.displayName }}</td>
+              <td>{{ meter.unitLabel }}</td>
+              <td>
+                <code>{{ meter.key }}</code>
+              </td>
+              <td>{{ meter.usedByPlans.join(', ') || 'None' }}</td>
+              <td><app-status-badge [status]="meter.status" /></td>
+              <td>
+                <button
+                  type="button"
+                  class="button-quiet"
+                  [disabled]="changing.busy()"
+                  (click)="toggleArchived(meter)"
+                >
+                  {{ meter.status === 'ACTIVE' ? 'Archive' : 'Restore'
+                  }}<span class="visually-hidden"> {{ meter.displayName }}</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="hint">No meters yet. Add the first one below.</p>
+  }
+</section>
+
+<section>
+  <form class="card stack" [formGroup]="form" (ngSubmit)="create()">
+    <h2>Add a meter</h2>
+    <div class="field">
+      <label for="meter-name">What are you counting?</label>
+      <input
+        id="meter-name"
+        formControlName="displayName"
+        placeholder="Pages processed"
+        (input)="suggest()"
+      />
+    </div>
+    <div class="field">
+      <label for="meter-unit">Counted in</label>
+      <input id="meter-unit" formControlName="unitLabel" placeholder="pages" />
+    </div>
+    <div class="field">
+      <label for="meter-key">Key</label>
+      <input id="meter-key" formControlName="key" aria-describedby="meter-key-help" />
+      <small id="meter-key-help"
+        >Your app will use this name. It is permanent. Lowercase letters, digits and
+        underscores.</small
+      >
+    </div>
+    @if (creating.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="form.invalid || creating.busy()">Add meter</button>
+    </div>
+  </form>
+</section>

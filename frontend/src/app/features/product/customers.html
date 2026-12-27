@@ -1,0 +1,174 @@
+<h1>Customers</h1>
+<p class="lead">
+  The people or companies who use your product. Use the same ID your own system has for them.
+</p>
+
+<section>
+  <form class="filters" role="search" (submit)="load(0); $event.preventDefault()">
+    <div class="field">
+      <label for="customer-search">Find a customer</label>
+      <input id="customer-search" type="search" [formControl]="search" />
+    </div>
+    <button type="submit" class="button-quiet" [disabled]="loading.busy()">Search</button>
+  </form>
+  @if (loading.problem(); as problem) {
+    <p class="form-error" role="alert">{{ problem }}</p>
+  }
+  @if (page().items.length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Customer ID</th>
+            <th scope="col">Name</th>
+            <th scope="col">Plan this month</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (customer of page().items; track customer.id) {
+            <tr [class.row-selected]="customer.id === selected()?.id">
+              <td>
+                <code>{{ customer.externalId }}</code>
+              </td>
+              <td>{{ customer.displayName || 'Not set' }}</td>
+              <td>
+                {{
+                  customer.currentPlanName
+                    ? customer.currentPlanName + ', version ' + customer.currentPlanVersion
+                    : 'No plan yet'
+                }}
+              </td>
+              <td><app-status-badge [status]="customer.status" /></td>
+              <td>
+                <button
+                  type="button"
+                  class="button-quiet"
+                  [disabled]="changing.busy()"
+                  (click)="open(customer)"
+                >
+                  Open<span class="visually-hidden"> {{ customer.externalId }}</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (lastPage() > 0) {
+      <div class="actions">
+        <button
+          type="button"
+          class="button-quiet"
+          [disabled]="page().page === 0 || loading.busy()"
+          (click)="load(page().page - 1)"
+        >
+          Previous
+        </button>
+        <span class="hint">Page {{ page().page + 1 }} of {{ lastPage() + 1 }}</span>
+        <button
+          type="button"
+          class="button-quiet"
+          [disabled]="page().page >= lastPage() || loading.busy()"
+          (click)="load(page().page + 1)"
+        >
+          Next
+        </button>
+      </div>
+    }
+  } @else if (!loading.busy()) {
+    <p class="hint">No customers to show.</p>
+  }
+</section>
+
+@if (changing.problem(); as problem) {
+  <p class="form-error" role="alert">{{ problem }}</p>
+}
+
+@if (selected(); as customer) {
+  <section class="card" data-testid="customer-details">
+    <div class="card-head">
+      <h2>{{ customer.displayName || customer.externalId }}</h2>
+      <button
+        type="button"
+        class="button-quiet"
+        [disabled]="changing.busy()"
+        (click)="toggleDisabled(customer)"
+      >
+        {{ customer.status === 'ACTIVE' ? 'Disable customer' : 'Enable customer' }}
+      </button>
+    </div>
+
+    @if (assignments().length > 0) {
+      <ul class="limit-list">
+        @for (assignment of assignments(); track assignment.id) {
+          <li>
+            <app-status-badge [status]="assignment.state" />
+            <strong>{{ assignment.planName }}</strong>, version {{ assignment.version }}, from
+            {{ assignment.effectivePeriodStart | date: 'd MMMM y' : 'UTC' }}
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>This customer has no plan yet.</p>
+    }
+
+    @if (customer.status === 'DISABLED') {
+      <p class="hint">Enable this customer to change their plan.</p>
+    } @else if (store.assignablePlans().length === 0) {
+      <p><a routerLink="/product/plans">Publish a plan</a> to give this customer one.</p>
+    } @else {
+      <form class="fields" (submit)="assign(customer); $event.preventDefault()">
+        <div class="field">
+          <label for="plan-choice">{{ hasPlanNow() ? 'Plan from next month' : 'Plan' }}</label>
+          <select id="plan-choice" [formControl]="planChoice">
+            <option value="" disabled>Choose a plan</option>
+            @for (plan of store.assignablePlans(); track plan.id) {
+              <option [value]="plan.publishedVersionId">
+                {{ plan.name }}, version {{ plan.publishedVersion }}
+              </option>
+            }
+          </select>
+        </div>
+        <button type="submit" [disabled]="planChoice.invalid || changing.busy()">
+          {{ hasPlanNow() ? 'Schedule for next month' : 'Start this month' }}
+        </button>
+      </form>
+      @if (hasPlanNow()) {
+        <p class="hint">
+          A plan never changes in the middle of a month. You can choose again until the month
+          starts.
+        </p>
+      }
+    }
+  </section>
+}
+
+<section>
+  <form class="card stack" [formGroup]="form" (ngSubmit)="create()">
+    <h2>Add a customer</h2>
+    <div class="field">
+      <label for="customer-id">Customer ID</label>
+      <input
+        id="customer-id"
+        formControlName="externalId"
+        placeholder="customer-42"
+        aria-describedby="customer-id-help"
+      />
+      <small id="customer-id-help"
+        >Permanent. Letters, digits and . _ : &#64; - with no spaces.</small
+      >
+    </div>
+    <div class="field">
+      <label for="customer-name">Name, if you like</label>
+      <input id="customer-name" formControlName="displayName" />
+    </div>
+    @if (creating.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="form.invalid || creating.busy()">Add customer</button>
+    </div>
+  </form>
+</section>

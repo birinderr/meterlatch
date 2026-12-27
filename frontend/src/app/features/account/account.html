@@ -1,0 +1,51 @@
+<section class="account">
+  <h1>{{ registering() ? 'Create your account' : 'Sign in' }}</h1>
+  <p class="lead">
+    Set up your own product: what you count, the plans you offer, and which customer is on which
+    plan.
+  </p>
+
+  @if (lookup.problem(); as problem) {
+    <div class="notice notice-bad" role="alert">
+      <p>{{ problem }}</p>
+    </div>
+  }
+
+  <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" formControlName="email" />
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        [autocomplete]="registering() ? 'new-password' : 'current-password'"
+        formControlName="password"
+        [attr.aria-describedby]="registering() ? 'password-help' : null"
+      />
+      @if (registering()) {
+        <small id="password-help">At least 10 characters. A short sentence works well.</small>
+      }
+    </div>
+    @if (action.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="form.invalid || action.busy()">
+        {{ registering() ? 'Create account' : 'Sign in' }}
+      </button>
+      @if (registering()) {
+        <button type="button" class="button-quiet" (click)="setRegistering(false)">
+          I already have an account
+        </button>
+      } @else if (registrationEnabled()) {
+        <button type="button" class="button-quiet" (click)="setRegistering(true)">
+          Create an account
+        </button>
+      }
+    </div>
+  </form>
+  <p class="hint">For your safety, reloading or closing this page signs you out.</p>
+</section>

@@ -1,0 +1,120 @@
+<h1>Plans</h1>
+<p class="lead">
+  A plan says how much a customer may use each month. Once published, a version never changes, so
+  customers always keep what they were given.
+</p>
+
+@if (changing.problem(); as problem) {
+  <p class="form-error" role="alert">{{ problem }}</p>
+}
+
+<section>
+  @if (store.plans().length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Plan</th>
+            <th scope="col">Published</th>
+            <th scope="col">Draft</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (plan of store.plans(); track plan.id) {
+            <tr [class.row-selected]="plan.id === selected()?.plan?.id">
+              <td>{{ plan.name }}</td>
+              <td>{{ plan.publishedVersion ? 'Version ' + plan.publishedVersion : 'Not yet' }}</td>
+              <td>{{ plan.draftVersion ? 'Version ' + plan.draftVersion : 'None' }}</td>
+              <td><app-status-badge [status]="plan.status" /></td>
+              <td>
+                <button
+                  type="button"
+                  class="button-quiet"
+                  [disabled]="changing.busy()"
+                  (click)="open(plan.id)"
+                >
+                  Open<span class="visually-hidden"> {{ plan.name }}</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="hint">No plans yet. Add the first one below.</p>
+  }
+</section>
+
+@if (selected(); as details) {
+  <section class="card" data-testid="plan-details">
+    <div class="card-head">
+      <h2>{{ details.plan.name }}</h2>
+      <div class="actions">
+        @if (details.plan.status === 'ACTIVE' && !draft()) {
+          <button
+            type="button"
+            class="button-quiet"
+            [disabled]="changing.busy()"
+            (click)="startDraft(details)"
+          >
+            Make a new version
+          </button>
+        }
+        <button
+          type="button"
+          class="button-quiet"
+          [disabled]="changing.busy()"
+          (click)="toggleArchived(details)"
+        >
+          {{ details.plan.status === 'ACTIVE' ? 'Archive plan' : 'Restore plan' }}
+        </button>
+      </div>
+    </div>
+    @if (details.plan.status === 'ARCHIVED') {
+      <p class="hint">Archived: customers already on it keep it, but nobody new can be added.</p>
+    }
+
+    @if (details.plan.status === 'ACTIVE' && draft(); as version) {
+      <app-draft-editor [planId]="details.plan.id" [draft]="version" (updated)="updated($event)" />
+    }
+
+    @for (version of published(); track version.id) {
+      <h3>Version {{ version.version }}</h3>
+      <p class="hint">Published {{ version.publishedAt | date: 'mediumDate' }}. Cannot change.</p>
+      <ul class="limit-list">
+        @for (limit of version.limits; track limit.meterKey) {
+          <li>
+            <strong>{{ limit.meterName }}:</strong>
+            {{ limit.monthlyQuota | number }} {{ limit.unitLabel }} a month, at most
+            {{ limit.rateLimitRequests | number }} requests every
+            {{ limit.rateWindowSeconds | number }} seconds
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+<section>
+  <form class="card stack" [formGroup]="form" (ngSubmit)="create()">
+    <h2>Add a plan</h2>
+    <div class="field">
+      <label for="plan-name">Plan name</label>
+      <input id="plan-name" formControlName="name" placeholder="Free" (input)="suggest()" />
+    </div>
+    <div class="field">
+      <label for="plan-key">Key</label>
+      <input id="plan-key" formControlName="key" aria-describedby="plan-key-help" />
+      <small id="plan-key-help">Permanent. Lowercase letters, digits and underscores.</small>
+    </div>
+    @if (creating.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="form.invalid || creating.busy()">Add plan</button>
+    </div>
+  </form>
+</section>

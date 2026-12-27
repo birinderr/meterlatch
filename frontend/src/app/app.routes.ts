@@ -1,4 +1,9 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { ControlApi } from './core/control-api';
+
+const signedInOnly = () =>
+  inject(ControlApi).signedInAs() !== null || inject(Router).parseUrl('/account');
 
 export const routes: Routes = [
   {
@@ -24,6 +29,41 @@ export const routes: Routes = [
       import('./features/reconciliation/reconciliation').then(
         (module) => module.ReconciliationPage,
       ),
+  },
+  {
+    path: 'account',
+    title: 'Sign in | MeterLatch',
+    loadComponent: () => import('./features/account/account').then((module) => module.Account),
+  },
+  {
+    path: 'product',
+    canActivate: [signedInOnly],
+    loadComponent: () =>
+      import('./features/product/product-shell').then((module) => module.ProductShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Your product | MeterLatch',
+        loadComponent: () => import('./features/product/setup').then((module) => module.Setup),
+      },
+      {
+        path: 'meters',
+        title: 'Meters | MeterLatch',
+        loadComponent: () => import('./features/product/meters').then((module) => module.Meters),
+      },
+      {
+        path: 'plans',
+        title: 'Plans | MeterLatch',
+        loadComponent: () => import('./features/product/plans').then((module) => module.Plans),
+      },
+      {
+        path: 'customers',
+        title: 'Customers | MeterLatch',
+        loadComponent: () =>
+          import('./features/product/customers').then((module) => module.Customers),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

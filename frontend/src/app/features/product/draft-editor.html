@@ -1,0 +1,89 @@
+<h3>Version {{ draft().version }}, draft</h3>
+@if (meters().length === 0) {
+  <p>A plan needs something to limit. <a routerLink="/product/meters">Add a meter first</a>.</p>
+} @else {
+  <p class="hint">Tick what this plan includes, then set how much a customer may use.</p>
+  <form [formGroup]="form" (ngSubmit)="save()" (input)="edited()">
+    <div formArrayName="rows">
+      @for (meter of meters(); track meter.id; let i = $index) {
+        @if (rows.at(i); as row) {
+          <fieldset class="limit-row" [formGroupName]="i">
+            <legend>
+              <label
+                ><input type="checkbox" formControlName="included" /> {{ meter.displayName }}</label
+              >
+            </legend>
+            @if (row.controls.included.value) {
+              <div class="fields">
+                <div class="field">
+                  <label [for]="'quota-' + i">{{ meter.unitLabel }} per month</label>
+                  <input
+                    [id]="'quota-' + i"
+                    type="number"
+                    min="1"
+                    max="1000000000"
+                    formControlName="monthlyQuota"
+                  />
+                </div>
+                <div class="field">
+                  <label [for]="'rate-' + i">Requests allowed</label>
+                  <input
+                    [id]="'rate-' + i"
+                    type="number"
+                    min="1"
+                    max="100000"
+                    formControlName="rateLimitRequests"
+                  />
+                </div>
+                <div class="field">
+                  <label [for]="'window-' + i">In how many seconds</label>
+                  <input
+                    [id]="'window-' + i"
+                    type="number"
+                    min="1"
+                    max="3600"
+                    formControlName="rateWindowSeconds"
+                  />
+                </div>
+              </div>
+              @if (row.invalid) {
+                <p class="form-error">
+                  Use whole numbers: up to 1,000,000,000 a month, 100,000 requests and 3,600
+                  seconds.
+                </p>
+              }
+            }
+          </fieldset>
+        }
+      }
+    </div>
+    @if (action.problem(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+    @if (confirming()) {
+      <div class="notice" role="alert">
+        <p>Publish version {{ draft().version }}? It cannot be changed afterwards.</p>
+        <div class="actions">
+          <button type="button" [disabled]="action.busy()" (click)="publish()">Yes, publish</button>
+          <button type="button" class="button-quiet" (click)="confirming.set(false)">
+            Not yet
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="actions">
+        <button
+          type="button"
+          [disabled]="!ready() || includedCount() === 0 || action.busy()"
+          (click)="confirming.set(true)"
+        >
+          Publish
+        </button>
+        <button type="submit" class="button-quiet" [disabled]="!ready() || action.busy()">
+          Save draft
+        </button>
+        <span class="hint" role="status">{{ saved() ? 'Draft saved' : '' }}</span>
+      </div>
+    }
+  </form>
+}

@@ -18,28 +18,33 @@
       <a routerLink="/reconciliation" routerLinkActive="active" ariaCurrentWhenActive="page"
         >Check the books</a
       >
+      <a routerLink="/product" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >Your product</a
+      >
     </nav>
-    <button
-      type="button"
-      class="switch"
-      role="switch"
-      [attr.aria-checked]="detail.technical()"
-      (click)="detail.toggle()"
-    >
-      Technical details
-    </button>
-    <span
-      class="mode"
-      [class.mode-live]="store.mode() === 'LIVE'"
-      [class.mode-offline]="store.mode() === 'OFFLINE'"
-      data-testid="mode"
-    >
-      {{ modeLabel() }}
-    </span>
+    @if (playground()) {
+      <button
+        type="button"
+        class="switch"
+        role="switch"
+        [attr.aria-checked]="detail.technical()"
+        (click)="detail.toggle()"
+      >
+        Technical details
+      </button>
+      <span
+        class="mode"
+        [class.mode-live]="store.mode() === 'LIVE'"
+        [class.mode-offline]="store.mode() === 'OFFLINE'"
+        data-testid="mode"
+      >
+        {{ modeLabel() }}
+      </span>
+    }
   </div>
 </header>
 
-@if (store.mode() === 'OFFLINE') {
+@if (playground() && store.mode() === 'OFFLINE') {
   <div class="offline-banner" role="status" data-testid="offline-banner">
     <p>
       <strong>Offline simulation.</strong> These numbers are made in your browser. The real system
@@ -50,28 +55,31 @@
 }
 
 <main #main id="main" tabindex="-1">
-  @if (store.session(); as session) {
-    <div class="session-bar">
-      <span
-        ><strong>{{ storyName() }}</strong></span
-      >
-      <span
-        >{{ session.runsRemaining }} {{ session.runsRemaining === 1 ? 'try' : 'tries' }} left</span
-      >
-      <span>Ends at {{ session.expiresAt | date: 'shortTime' }}</span>
-      <span class="session-status" aria-live="polite">
-        @if (store.stale()) {
-          Could not update; numbers may be old
-        } @else if (store.polling()) {
-          Updating
+  @if (playground()) {
+    @if (store.session(); as session) {
+      <div class="session-bar">
+        <span
+          ><strong>{{ storyName() }}</strong></span
+        >
+        <span
+          >{{ session.runsRemaining }}
+          {{ session.runsRemaining === 1 ? 'try' : 'tries' }} left</span
+        >
+        <span>Ends at {{ session.expiresAt | date: 'shortTime' }}</span>
+        <span class="session-status" aria-live="polite">
+          @if (store.stale()) {
+            Could not update; numbers may be old
+          } @else if (store.polling()) {
+            Updating
+          }
+        </span>
+        @if (detail.technical()) {
+          <button type="button" class="button-quiet" (click)="store.refresh()">Refresh</button>
         }
-      </span>
-      @if (detail.technical()) {
-        <button type="button" class="button-quiet" (click)="store.refresh()">Refresh</button>
-      }
-      <button type="button" class="button-quiet" (click)="store.end()">End demo</button>
-    </div>
+        <button type="button" class="button-quiet" (click)="store.end()">End demo</button>
+      </div>
+    }
+    <app-problem-notice />
   }
-  <app-problem-notice />
   <router-outlet />
 </main>

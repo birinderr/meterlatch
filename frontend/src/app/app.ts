@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { DemoStore } from './core/demo-store';
 import { DetailMode } from './core/detail-mode';
 import { storyFor } from './core/stories';
@@ -14,6 +16,15 @@ import { ProblemNotice } from './shared/problem-notice';
 export class App {
   protected readonly store = inject(DemoStore);
   protected readonly detail = inject(DetailMode);
+  private readonly url = toSignal(
+    inject(Router).events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: '' },
+  );
+  /** The demo's status and session do not apply to a real account, so they are hidden there. */
+  protected readonly playground = computed(() => !/^\/(account|product)/.test(this.url()));
   protected readonly storyName = computed(() => {
     const session = this.store.session();
     return session ? storyFor(session.scenario).name : '';

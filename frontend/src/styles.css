@@ -1,4 +1,5 @@
 /* Order matters: the responsive and reduced-motion rules in controls.css come last. */
 @import './styles/base.css';
 @import './styles/pages.css';
+@import './styles/product.css';
 @import './styles/controls.css';
