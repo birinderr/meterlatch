@@ -1,7 +1,7 @@
 <h1>Records</h1>
 <p class="lead">
-  What your customers were charged and what was written down are kept separately. Here you can check
-  that they match, and see every change made to this product.
+  What was counted against your customers' limits and what was written down are kept separately.
+  Here you can check that they match, and see every change made to this product.
 </p>
 
 @if (store.meters().length === 0) {
@@ -17,7 +17,7 @@
     <section class="card">
       <div class="balance" [class.balance-even]="report.status === 'IN_SYNC'">
         <p>
-          <span>Charged</span>
+          <span>Counted</span>
           <strong>{{ report.totals.quotaUnits | number }}</strong>
           <span>{{ unit() }}</span>
         </p>
