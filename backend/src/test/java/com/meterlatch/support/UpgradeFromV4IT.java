@@ -45,11 +45,45 @@ class UpgradeFromV4IT extends PostgresIntegrationTest {
                         """)
                 .param("id", UUID.randomUUID()).param("eventId", eventId).param("tenantId", tenantId).update();
 
+        flyway.target("5").load().migrate();
+        insertCustomerAtTheLimit(jdbc);
+
         flyway.target("latest").load().migrate();
 
         assertThat(jdbc.sql("SELECT tenant_id FROM admission.outbox WHERE event_id = :id AND project_id IS NULL")
                 .param("id", eventId).query(UUID.class).single()).isEqualTo(tenantId);
+        assertThat(jdbc.sql("SELECT usage_day || ':' || total_units FROM metering.project_daily_usage ORDER BY 1")
+                .query(String.class).list()).containsExactly("2026-12-01:4", "2026-12-02:6");
+        assertThat(jdbc.sql("SELECT threshold FROM metering.usage_alerts ORDER BY 1").query(Integer.class).list())
+                .containsExactly(80, 100);
         assertThatThrownBy(() -> jdbc.sql("UPDATE admission.outbox SET tenant_id = NULL").update())
                 .as("a row must keep an owner").isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** Two events on two UTC days that use up a quota of 10. */
+    private static void insertCustomerAtTheLimit(JdbcClient jdbc) {
+        String ids = "'%s'::uuid".formatted(UUID.randomUUID());
+        for (String statement : """
+                INSERT INTO control.workspaces (id, name, type, created_at) VALUES (ID, 'W', 'STANDARD', now());
+                INSERT INTO control.projects (id, workspace_id, slug, name, created_at) VALUES (ID, ID, 'p1', 'P', now());
+                INSERT INTO control.meters (id, project_id, key, display_name, unit_label, created_at)
+                VALUES (ID, ID, 'calls', 'Calls', 'calls', now());
+                INSERT INTO control.plans (id, project_id, key, name, created_at) VALUES (ID, ID, 'free', 'Free', now());
+                INSERT INTO control.plan_versions (id, project_id, plan_id, version, status, created_at)
+                VALUES (ID, ID, ID, 1, 'DRAFT', now());
+                INSERT INTO control.customers (id, project_id, external_id, created_at) VALUES (ID, ID, 'c-1', now());
+                INSERT INTO admission.project_quota_buckets (project_id, customer_id, meter_id, period_start, period_end,
+                    plan_version_id, quota_limit, used_units, updated_at)
+                VALUES (ID, ID, ID, '2026-12-01Z', '2027-01-01Z', ID, 10, 10, now());
+                INSERT INTO metering.project_usage_projection (project_id, customer_id, meter_id, period_start,
+                    total_units, event_count, last_processed_at)
+                VALUES (ID, ID, ID, '2026-12-01Z', 10, 2, now());
+                INSERT INTO metering.project_usage_ledger (event_id, project_id, customer_id, meter_id, plan_version_id,
+                    period_start, units, accepted_at, processed_at)
+                VALUES (gen_random_uuid(), ID, ID, ID, ID, '2026-12-01Z', 4, '2026-12-01T23:59:59Z', now()),
+                       (gen_random_uuid(), ID, ID, ID, ID, '2026-12-01Z', 6, '2026-12-02T00:00:00Z', now())
+                """.replace("ID", ids).split(";")) {
+            jdbc.sql(statement).update();
+        }
     }
 }

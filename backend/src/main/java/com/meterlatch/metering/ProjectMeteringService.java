@@ -41,6 +41,8 @@ public class ProjectMeteringService {
             return;
         }
         commitGuard.afterLedgerInserted();
-        usageRepository.addToProjection(event, now);
+        long total = usageRepository.addToProjection(event, now);
+        usageRepository.addToDay(event);
+        usageRepository.createAlerts(event, total, now);
     }
 }

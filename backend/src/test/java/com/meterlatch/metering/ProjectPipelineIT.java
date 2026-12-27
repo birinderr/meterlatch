@@ -99,6 +99,28 @@ class ProjectPipelineIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void eachThresholdAlertsOnceAndDailyTotalsMatch() throws Exception {
+        app.ok(app.admit("customer-1", "api_calls", 79));
+        awaitProjected(79);
+        assertThat(alerts()).isEmpty();
+
+        app.ok(app.admit("customer-1", "api_calls", 1));
+        awaitProjected(80);
+        assertThat(alerts()).containsExactly(80);
+
+        app.ok(app.admit("customer-1", "api_calls", 20));
+        awaitProjected(100);
+        for (String payload : payloads()) {
+            kafkaTemplate.send(TOPIC, "again", payload).get(10, TimeUnit.SECONDS);
+        }
+        await().atMost(PATIENCE).untilAsserted(() -> assertThat(projection("duplicate_deliveries")).isEqualTo(3));
+
+        assertThat(alerts()).containsExactly(80, 100);
+        assertThat(jdbc.sql("SELECT SUM(total_units) FROM metering.project_daily_usage WHERE project_id = :id")
+                .param("id", ProjectUsageCounts.projectId(project)).query(Long.class).single()).isEqualTo(100);
+    }
+
+    @Test
     void alteredForgedAndIncompleteEventsGoToTheDeadLetterTopic() throws Exception {
         app.ok(app.admit("customer-1", "api_calls", 5));
         awaitProjected(5);
@@ -106,11 +128,12 @@ class ProjectPipelineIT extends PostgresIntegrationTest {
         JsonNode event = mapper.readTree(real);
         Set<String> bad = Set.of(
                 real.replaceFirst("\"units\": ?5", "\"units\":900"),
+                real.replaceFirst("\"quotaLimit\": ?100", "\"quotaLimit\":5"),
                 real.replace(event.get("eventId").asString(), UUID.randomUUID().toString()),
                 real.replace(event.get("customerId").asString(), UUID.randomUUID().toString()),
                 "{\"schemaVersion\":2,\"marker\":\"" + UUID.randomUUID() + "\"}"
         );
-        assertThat(bad).hasSize(4).doesNotContain(real);
+        assertThat(bad).hasSize(5).doesNotContain(real);
 
         for (String payload : bad) {
             kafkaTemplate.send(TOPIC, "bad", payload).get(10, TimeUnit.SECONDS);
@@ -124,6 +147,16 @@ class ProjectPipelineIT extends PostgresIntegrationTest {
     private void awaitProjected(long units) {
         await().atMost(PATIENCE).untilAsserted(() -> assertThat(
                 app.ok(app.allowance("customer-1", "api_calls")).get("projectedUnits").asLong()).isEqualTo(units));
+    }
+
+    private List<Integer> alerts() {
+        return jdbc.sql("SELECT threshold FROM metering.usage_alerts WHERE project_id = :id ORDER BY threshold")
+                .param("id", ProjectUsageCounts.projectId(project)).query(Integer.class).list();
+    }
+
+    private List<String> payloads() {
+        return jdbc.sql("SELECT payload::text FROM admission.outbox WHERE project_id = :id")
+                .param("id", ProjectUsageCounts.projectId(project)).query(String.class).list();
     }
 
     private String payload() {
