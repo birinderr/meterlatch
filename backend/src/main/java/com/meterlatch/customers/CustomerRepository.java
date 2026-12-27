@@ -92,6 +92,19 @@ public class CustomerRepository {
                 .optional();
     }
 
+    /** Waits for the customer's running usage requests, and holds new ones back until commit. */
+    public void lock(UUID projectId, UUID customerId) {
+        jdbcClient.sql("""
+                        SELECT id FROM control.customers
+                        WHERE project_id = :projectId AND id = :id
+                        FOR NO KEY UPDATE
+                        """)
+                .param("projectId", projectId)
+                .param("id", customerId)
+                .query(UUID.class)
+                .optional();
+    }
+
     public void update(UUID projectId, UUID customerId, String displayName, String status) {
         jdbcClient.sql("""
                         UPDATE control.customers SET display_name = :displayName, status = :status

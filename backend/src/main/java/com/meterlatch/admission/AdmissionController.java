@@ -4,7 +4,6 @@ import com.meterlatch.admission.auth.TenantPrincipal;
 import com.meterlatch.common.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,15 +31,6 @@ public class AdmissionController {
     ) {
         TenantPrincipal tenant = (TenantPrincipal) authentication.getPrincipal();
         String requestId = String.valueOf(httpRequest.getAttribute(RequestIdFilter.ATTR));
-        AdmissionResult result = admissionService.admit(tenant, idempotencyKey, request, requestId);
-
-        HttpHeaders headers = new HttpHeaders();
-        if (result.replayed()) {
-            headers.add("Idempotency-Replayed", "true");
-        }
-        if (result.retryAfterSeconds() != null) {
-            headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(result.retryAfterSeconds()));
-        }
-        return new ResponseEntity<>(result.body(), headers, result.status());
+        return admissionService.admit(tenant, idempotencyKey, request, requestId).toResponse();
     }
 }

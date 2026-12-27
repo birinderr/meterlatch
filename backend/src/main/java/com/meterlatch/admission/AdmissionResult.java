@@ -1,7 +1,9 @@
 package com.meterlatch.admission;
 
 import com.meterlatch.common.ApiError;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 public record AdmissionResult(
         HttpStatus status,
@@ -19,5 +21,16 @@ public record AdmissionResult(
 
     public static AdmissionResult rateLimited(ApiError error) {
         return new AdmissionResult(HttpStatus.TOO_MANY_REQUESTS, error, false, error.retryAfterSeconds());
+    }
+
+    public ResponseEntity<Object> toResponse() {
+        HttpHeaders headers = new HttpHeaders();
+        if (replayed) {
+            headers.add("Idempotency-Replayed", "true");
+        }
+        if (retryAfterSeconds != null) {
+            headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
+        }
+        return new ResponseEntity<>(body, headers, status);
     }
 }

@@ -130,6 +130,8 @@ public class CustomerService {
             EffectiveFrom effective
     ) {
         ProjectScope scope = access.forChange(operator, workspaceId, projectId);
+        // Before reading the clock: usage must not start a new month on the old plan meanwhile.
+        customerRepository.lock(projectId, customerId);
         CustomerView customer = require(scope, customerId);
         if (!customer.active()) {
             throw ApiException.conflict(ErrorCodes.CUSTOMER_DISABLED, "This customer is disabled");
