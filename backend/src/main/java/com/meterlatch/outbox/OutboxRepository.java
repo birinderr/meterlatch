@@ -58,6 +58,34 @@ public class OutboxRepository {
                 .update();
     }
 
+    public void insertPendingForProject(
+            UUID publicationId,
+            UUID eventId,
+            UUID projectId,
+            String topic,
+            String partitionKey,
+            String payloadJson,
+            Instant createdAt
+    ) {
+        jdbcClient.sql("""
+                        INSERT INTO admission.outbox (
+                            id, event_id, project_id, topic, partition_key, payload,
+                            state, attempts, next_attempt_at, created_at
+                        ) VALUES (
+                            :id, :eventId, :projectId, :topic, :partitionKey, CAST(:payload AS jsonb),
+                            'PENDING', 0, :createdAt, :createdAt
+                        )
+                        """)
+                .param("id", publicationId)
+                .param("eventId", eventId)
+                .param("projectId", projectId)
+                .param("topic", topic)
+                .param("partitionKey", partitionKey)
+                .param("payload", payloadJson)
+                .param("createdAt", Timestamp.from(createdAt))
+                .update();
+    }
+
     public boolean existsForTenant(UUID tenantId, UUID eventId) {
         return jdbcClient.sql("""
                         SELECT EXISTS (
