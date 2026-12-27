@@ -109,9 +109,22 @@ public final class Operator {
 
     /** Creates a published plan with one meter and returns the version's ID. */
     public String publishedVersion(String project, String planKey, String meterKey, long quota) {
+        return publishedVersion(project, planKey, limit(meterKey, quota));
+    }
+
+    public String publishedVersion(String project, String planKey, String limit) {
         String plan = createPlan(project, planKey);
-        ok(put(plan + "/versions/1/limits", limits(limit(meterKey, quota))));
+        ok(put(plan + "/versions/1/limits", limits(limit)));
         return id(ok(post(plan + "/versions/1/publish", "")).get("versions").get(0));
+    }
+
+    /** Returns the new key's secret and its path. */
+    public ProjectKey createKey(String project, String scopes) {
+        JsonNode created = ok(post(project + "/keys", "{\"label\":\"Backend\",\"scopes\":[" + scopes + "]}"));
+        return new ProjectKey(created.get("secret").asString(), project + "/keys/" + id(created.get("key")));
+    }
+
+    public record ProjectKey(String secret, String path) {
     }
 
     public static String customer(String externalId) {
@@ -123,8 +136,12 @@ public final class Operator {
     }
 
     public static String limit(String meterKey, long quota) {
+        return limit(meterKey, quota, 10);
+    }
+
+    public static String limit(String meterKey, long quota, int requestsPerMinute) {
         return "{\"meterKey\":\"" + meterKey + "\",\"monthlyQuota\":" + quota
-                + ",\"rateLimitRequests\":10,\"rateWindowSeconds\":60}";
+                + ",\"rateLimitRequests\":" + requestsPerMinute + ",\"rateWindowSeconds\":60}";
     }
 
     public static String assignment(String versionId, String effective) {

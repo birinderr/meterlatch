@@ -13,7 +13,7 @@ import org.testcontainers.utility.DockerImageName;
 public abstract class PostgresIntegrationTest {
 
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = startPostgres();
+    public static final PostgreSQLContainer POSTGRES = startPostgres();
 
     @ServiceConnection(name = "redis")
     public static final GenericContainer<?> REDIS = startRedis();
