@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: docapi
+
+server:
+  address: 127.0.0.1
+  port: ${DOCAPI_PORT:8090}
+
+docapi:
+  meterlatch-url: ${METERLATCH_URL:http://localhost:8080}
+  # Neither has a default: a missing value stops the app at start.
+  meterlatch-key: ${METERLATCH_PROJECT_KEY}
+  # Comma-separated token=customer pairs that stand in for a real sign-in.
+  customers: ${DOCAPI_CUSTOMERS}
