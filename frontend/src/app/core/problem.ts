@@ -10,10 +10,10 @@ export interface Problem {
   unauthorized: boolean;
 }
 
-export function toProblem(error: unknown): Problem {
+export function toProblem(error: unknown, subject = 'The live demo'): Problem {
   if (error instanceof TimeoutError) {
     return {
-      message: 'The live demo took too long to answer.',
+      message: `${subject} took too long to answer.`,
       unavailable: true,
       unauthorized: false,
     };
@@ -23,8 +23,8 @@ export function toProblem(error: unknown): Problem {
     return {
       message:
         error.status === 0
-          ? 'The live demo cannot be reached right now.'
-          : (body?.message ?? 'The live demo returned an error.'),
+          ? `${subject} cannot be reached right now.`
+          : (body?.message ?? `${subject} returned an error.`),
       unavailable: error.status === 0 || error.status >= 502,
       unauthorized: error.status === 401,
     };
