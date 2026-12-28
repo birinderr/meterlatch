@@ -1,10 +1,16 @@
 # MeterLatch
 
-Distributed usage metering and quota enforcement. This repository is being built in approved phases.
+Manage customer usage allowances and enforce quotas inside your application using MeterLatch's API.
 
-**Current status:** Version 2, Phase 5 in progress. A visitor can try a real product without an account, send live requests in the playground, and then see the same usage, alerts, and records a signed-in developer sees. Developers can still set up their own product. The five stories and the v1 API are still here. GitHub Actions runs the backend, client, example, and website tests.
+A developer creates a product, defines what to count, publishes plans, registers customers, and asks MeterLatch before each piece of work. MeterLatch admits the work or refuses it when the monthly quota or the short-window rate limit is used up. A visitor can try the same product in a temporary guest workspace.
 
-PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
+**Current status:** Version 2, Phase 5 in progress. The product runs locally. There is no public hosted demo yet. The exact hosting blocker is in [docs/hosting.md](docs/hosting.md).
+
+PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. Units are counted when a request is accepted, before the caller's own work runs.
+
+The API contract is in [docs/openapi.yaml](docs/openapi.yaml). Local admission measurements are in [docs/benchmarks.md](docs/benchmarks.md). A local walkthrough with screenshots is in [docs/walkthrough.md](docs/walkthrough.md).
+
+![Visitor home](docs/screenshots/home.jpg)
 
 ## Prerequisites
 
@@ -15,13 +21,17 @@ PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative f
 
 ## Local start
 
+From a fresh checkout, with Docker running:
+
 ```bash
 cp .env.example .env
-docker compose --env-file .env -f infra/compose.yaml up -d
+docker compose --env-file .env -f infra/compose.yaml up -d --wait
 cd backend
 export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebrew/opt/openjdk@21)"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
+
+`--wait` returns after PostgreSQL, Redis, and Kafka report healthy. On Linux, set `JAVA_HOME` to the Java 21 install if `/usr/libexec/java_home` is missing. No paid signup is needed locally. Flyway applies the migrations on startup. The `local` profile seeds a synthetic v1 tenant and opens account registration.
 
 Health: [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)
 
@@ -191,6 +201,33 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 GitHub Actions runs the same backend, Java client, DocAPI, and website checks on every push.
 
 A local admission load test is in `scripts/load_test.py`. The measured laptop results are in [docs/benchmarks.md](docs/benchmarks.md).
+
+## Hosted demo
+
+There is no public URL. Hosting needs free accounts that have not been provided, and Aiven's free Kafka tier is scheduled to end on 16 January 2027. See [docs/hosting.md](docs/hosting.md). Until a live host exists, use the local site. If the API is down, the website labels the stories as an offline simulation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Console[Angular console] --> Control[Control API]
+    App[Customer backend] --> Admit[Admission API]
+    Control --> DB[(PostgreSQL)]
+    Admit --> Redis[(Redis rate limit)]
+    Admit --> DB
+    Relay[Outbox relay] --> DB
+    Relay --> Kafka[Kafka]
+    Kafka --> Consumer[Metering consumer]
+    Consumer --> DB
+```
+
+- The hard monthly quota is a conditional PostgreSQL update. Redis only holds the short-window request limit.
+- A published plan version never changes. A customer's plan does not change in the middle of a UTC month.
+- Accepted work writes the quota, the receipt, and the outbox row in one transaction. Kafka is not on that path.
+- Delivery is at-least-once. The consumer counts each event ID once.
+- Reconciliation compares the records and can replay the original event. It does not edit the quota.
+- People sign in with a session cookie. A customer's server uses a project key. Those credentials do not work on each other's routes.
+- A free public host can sleep. That is a hosting limit, not a change to the quota rules.
 
 ## Design notes for this phase
 

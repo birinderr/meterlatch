@@ -1,0 +1,656 @@
+openapi: 3.0.3
+info:
+  title: MeterLatch API
+  version: 2.0.0
+  description: |
+    MeterLatch counts admitted work for each customer and refuses the next request
+    when a hard monthly quota or a short-window rate limit is used up.
+
+    People use `/api/v2` with a session cookie. A customer's server uses
+    `/api/v2/usage` with a project key. Those two credentials are not interchangeable.
+
+    Units are counted when a request is accepted, before the caller's own work runs.
+    Retry the same `Idempotency-Key` after a network failure or `503`. A quota refusal
+    is remembered for that key.
+
+    Local base URL: `http://localhost:8080`. There is no public hosted URL yet.
+servers:
+  - url: http://localhost:8080
+    description: Local API
+tags:
+  - name: Auth
+  - name: Guest
+  - name: Workspaces
+  - name: Catalog
+  - name: Customers
+  - name: Keys
+  - name: Usage
+  - name: Enforcement
+  - name: Reliability
+paths:
+  /actuator/health:
+    get:
+      summary: Public health
+      responses:
+        "200":
+          description: The process is up. Details are hidden.
+  /api/v2/auth/config:
+    get:
+      tags: [Auth]
+      summary: Whether new accounts can be created
+      responses:
+        "200":
+          description: Registration flag
+  /api/v2/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "201":
+          description: Signed in. The browser also receives the `ml_session` cookie.
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v2/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "200":
+          description: Signed in
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v2/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out and clear the session cookie
+      security:
+        - operatorSession: []
+      responses:
+        "204":
+          description: Signed out
+  /api/v2/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current session
+      security:
+        - operatorSession: []
+      responses:
+        "200":
+          description: Signed-in person or guest visit
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v2/guest/sessions:
+    post:
+      tags: [Guest]
+      summary: Start an isolated guest visit
+      responses:
+        "201":
+          description: Guest workspace created. The session cookie is set.
+        "429":
+          $ref: "#/components/responses/Error"
+  /api/v2/workspaces:
+    get:
+      tags: [Workspaces]
+      summary: List workspaces for the signed-in person
+      security:
+        - operatorSession: []
+      responses:
+        "200":
+          description: Workspace list
+    post:
+      tags: [Workspaces]
+      summary: Create a workspace
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+      responses:
+        "201":
+          description: Created workspace
+  /api/v2/workspaces/{workspaceId}/projects:
+    get:
+      tags: [Workspaces]
+      summary: List projects
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+      responses:
+        "200":
+          description: Project page
+        "404":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Workspaces]
+      summary: Create a project
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug:
+                  type: string
+                name:
+                  type: string
+      responses:
+        "201":
+          description: Created project
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/meters:
+    get:
+      tags: [Catalog]
+      summary: List meters
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Meter list
+    post:
+      tags: [Catalog]
+      summary: Create a meter
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, displayName, unitLabel]
+              properties:
+                key:
+                  type: string
+                  example: pages_processed
+                displayName:
+                  type: string
+                unitLabel:
+                  type: string
+      responses:
+        "201":
+          description: Created meter
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/plans:
+    get:
+      tags: [Catalog]
+      summary: List plans
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Plan page
+    post:
+      tags: [Catalog]
+      summary: Create a plan with a first draft
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, name]
+              properties:
+                key:
+                  type: string
+                name:
+                  type: string
+      responses:
+        "201":
+          description: Plan and draft
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/plans/{planId}/versions/{version}/limits:
+    put:
+      tags: [Catalog]
+      summary: Replace draft limits
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/planId"
+        - $ref: "#/components/parameters/version"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [limits]
+              properties:
+                limits:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/MeterLimit"
+      responses:
+        "200":
+          description: Updated draft
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/plans/{planId}/versions/{version}/publish:
+    post:
+      tags: [Catalog]
+      summary: Publish a draft. Published versions never change.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/planId"
+        - $ref: "#/components/parameters/version"
+      responses:
+        "200":
+          description: Published plan
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/customers:
+    get:
+      tags: [Customers]
+      summary: List customers
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customer page
+    post:
+      tags: [Customers]
+      summary: Register a customer by the developer's own ID
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [externalId]
+              properties:
+                externalId:
+                  type: string
+                  example: customer-42
+                displayName:
+                  type: string
+      responses:
+        "201":
+          description: Created customer
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/customers/{customerId}/assignments:
+    post:
+      tags: [Customers]
+      summary: Assign a published plan for this month or next month
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/customerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planVersionId, effective]
+              properties:
+                planVersionId:
+                  type: string
+                  format: uuid
+                effective:
+                  type: string
+                  enum: [CURRENT, NEXT]
+      responses:
+        "201":
+          description: Assignment history
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/keys:
+    get:
+      tags: [Keys]
+      summary: List key metadata. Secrets are never listed.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Key page
+    post:
+      tags: [Keys]
+      summary: Create a project key. The secret is returned once.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, scopes]
+              properties:
+                label:
+                  type: string
+                scopes:
+                  type: array
+                  items:
+                    type: string
+                    enum: [ADMIT, READ]
+                expiresInDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 365
+      responses:
+        "201":
+          description: Key metadata and one-time secret
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/keys/{keyId}/revoke:
+    post:
+      tags: [Keys]
+      summary: Revoke a key
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - name: keyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Revoked key metadata
+  /api/v2/usage/admit:
+    post:
+      tags: [Enforcement]
+      summary: Admit or refuse one unit of work
+      security:
+        - projectKey: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmitRequest"
+      responses:
+        "200":
+          description: Accepted, or the original answer for an exact retry
+          headers:
+            Idempotency-Replayed:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/v2/usage/customers/{externalId}/meters/{meterKey}:
+    get:
+      tags: [Enforcement]
+      summary: Read remaining allowance. This does not authorize work.
+      security:
+        - projectKey: []
+      parameters:
+        - name: externalId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: meterKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current allowance
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/usage/summary:
+    get:
+      tags: [Usage]
+      summary: Month totals for one meter
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - name: meterId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          schema:
+            type: string
+            example: "2026-12"
+      responses:
+        "200":
+          description: Hard used units and lagged projected units
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/alerts:
+    get:
+      tags: [Usage]
+      summary: Alerts at 80% and 100% of a quota
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Alert page
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/reconciliation:
+    get:
+      tags: [Reliability]
+      summary: Compare quota, receipts, ledger, and projections
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - name: meterId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Reconciliation report
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/reconciliation/{eventId}/replay:
+    post:
+      tags: [Reliability]
+      summary: Replay the original event. Quota is not changed.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Replay accepted
+  /api/v2/workspaces/{workspaceId}/projects/{projectId}/playground/runs:
+    post:
+      tags: [Guest]
+      summary: Run a bounded playground admission through the real quota path
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Measured playground result
+components:
+  securitySchemes:
+    operatorSession:
+      type: apiKey
+      in: cookie
+      name: ml_session
+    projectKey:
+      type: http
+      scheme: bearer
+  parameters:
+    workspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    projectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    planId:
+      name: planId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    version:
+      name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+    customerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    MeterLimit:
+      type: object
+      required: [meterKey, monthlyQuota, rateLimitRequests, rateWindowSeconds]
+      properties:
+        meterKey:
+          type: string
+        monthlyQuota:
+          type: integer
+          minimum: 1
+        rateLimitRequests:
+          type: integer
+          minimum: 1
+        rateWindowSeconds:
+          type: integer
+          minimum: 1
+    AdmitRequest:
+      type: object
+      required: [customerId, meterKey, units]
+      properties:
+        customerId:
+          type: string
+          description: The developer's own customer ID, not a MeterLatch UUID.
+          example: customer-42
+        meterKey:
+          type: string
+          example: pages_processed
+        units:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    ApiError:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code:
+          type: string
+          example: QUOTA_EXCEEDED
+        message:
+          type: string
+        requestId:
+          type: string
+        retryAfterSeconds:
+          type: integer
+        resetAt:
+          type: string
+          format: date-time
+  responses:
+    Error:
+      description: Structured error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
