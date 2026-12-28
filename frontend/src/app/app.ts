@@ -3,9 +3,11 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { ControlApi } from './core/control-api';
 import { DemoStore } from './core/demo-store';
 import { DetailMode } from './core/detail-mode';
 import { storyFor } from './core/stories';
+import { Action } from './core/action';
 import { ProblemNotice } from './shared/problem-notice';
 
 @Component({
@@ -16,8 +18,11 @@ import { ProblemNotice } from './shared/problem-notice';
 export class App {
   protected readonly store = inject(DemoStore);
   protected readonly detail = inject(DetailMode);
+  protected readonly api = inject(ControlApi);
+  protected readonly leaving = new Action();
+  private readonly router = inject(Router);
   private readonly url = toSignal(
-    inject(Router).events.pipe(
+    this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       map((event) => event.urlAfterRedirects),
     ),
@@ -43,4 +48,10 @@ export class App {
         return 'Not started';
     }
   });
+
+  protected signOut(): void {
+    this.leaving.run(this.api.signOut(), () => {
+      void this.router.navigateByUrl('/');
+    });
+  }
 }

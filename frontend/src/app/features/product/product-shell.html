@@ -22,10 +22,9 @@
       </button>
     }
   }
-  <span class="session-status">{{ api.signedInAs() }}</span>
-  <button type="button" class="button-quiet" [disabled]="leaving.busy()" (click)="signOut()">
-    Sign out
-  </button>
+  <span class="session-status">{{
+    api.guest() ? 'Guest visit' : 'Signed in as ' + api.signedInAs()
+  }}</span>
 </div>
 
 @if (loading.problem(); as problem) {

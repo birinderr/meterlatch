@@ -14,15 +14,30 @@ interface Step {
   selector: 'app-setup',
   imports: [RouterLink],
   template: `
-    <h1>{{ store.project()?.name }}</h1>
+    <header class="page-intro">
+      <p class="eyebrow">{{ store.guest() ? 'Guest visit' : 'Your product' }}</p>
+      <h1>{{ store.project()?.name }}</h1>
+      @if (store.guest()) {
+        <p class="lead">
+          This is a real visit, already set up: one meter, a Free plan of 3 analyses, and one sample
+          customer. It disappears when the visit ends.
+        </p>
+      } @else {
+        <p class="lead">{{ doneCount() }} of {{ steps().length }} setup steps done.</p>
+      }
+    </header>
     @if (store.guest()) {
-      <p class="lead">
-        This is a real visit, already set up: one meter, a Free plan of 3 analyses, and one sample
-        customer. It disappears when the visit ends.
-        <a routerLink="/product/playground">Send a real request</a>.
-      </p>
-    } @else {
-      <p class="lead">{{ doneCount() }} of {{ steps().length }} setup steps done.</p>
+      <section class="card next-step">
+        <h2>Try one real request</h2>
+        <p>The sample customer may use 3 analyses this month. Send one and watch Usage update.</p>
+        <a class="button" routerLink="/product/playground">Open the playground</a>
+      </section>
+    } @else if (next(); as step) {
+      <section class="card next-step">
+        <h2>Next: {{ step.title }}</h2>
+        <p>{{ step.text }}</p>
+        <a class="button" [routerLink]="step.link">{{ step.action }}</a>
+      </section>
     }
     <ol class="checklist">
       @for (step of steps(); track step.title) {

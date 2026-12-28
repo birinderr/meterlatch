@@ -12,8 +12,11 @@ import { Pager } from '../../shared/pager';
   selector: 'app-alerts',
   imports: [DatePipe, DecimalPipe, Pager],
   template: `
-    <h1>Alerts</h1>
-    <p class="lead">You get one when a customer reaches 80% of a limit, and one at 100%.</p>
+    <header class="page-intro">
+      <p class="eyebrow">When a limit is close</p>
+      <h1>Alerts</h1>
+      <p class="lead">You get one when a customer reaches 80% of a limit, and one at 100%.</p>
+    </header>
     @if (alerts.problem() || marking.problem(); as problem) {
       <p class="form-error" role="alert">{{ problem }}</p>
     }

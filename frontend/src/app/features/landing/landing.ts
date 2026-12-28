@@ -3,14 +3,15 @@ import { Router, RouterLink } from '@angular/router';
 import { Action } from '../../core/action';
 import { ControlApi } from '../../core/control-api';
 import { LiveBackend } from '../../core/live-backend';
+import { HeroScene } from '../overview/hero-scene';
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink],
+  imports: [HeroScene, RouterLink],
   templateUrl: './landing.html',
 })
 export class Landing {
-  private readonly api = inject(ControlApi);
+  protected readonly api = inject(ControlApi);
   private readonly live = inject(LiveBackend);
   private readonly router = inject(Router);
   protected readonly starting = new Action();

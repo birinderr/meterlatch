@@ -1,9 +1,12 @@
 <section class="account">
-  <h1>{{ registering() ? 'Create your account' : 'Sign in' }}</h1>
-  <p class="lead">
-    Set up your own product: what you count, the plans you offer, and which customer is on which
-    plan.
-  </p>
+  <header class="page-intro">
+    <p class="eyebrow">Your own product</p>
+    <h1>{{ registering() ? 'Create your account' : 'Sign in' }}</h1>
+    <p class="lead">
+      Set up your own product: what you count, the plans you offer, and which customer is on which
+      plan.
+    </p>
+  </header>
 
   @if (lookup.problem(); as problem) {
     <div class="notice notice-bad" role="alert">

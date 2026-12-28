@@ -15,7 +15,6 @@ export class ProductShell {
   protected readonly api = inject(ControlApi);
   protected readonly store = inject(ProductStore);
   protected readonly loading = new Action();
-  protected readonly leaving = new Action();
   protected readonly addingProject = signal(false);
 
   constructor() {
@@ -24,7 +23,7 @@ export class ProductShell {
     effect(() => {
       if (this.api.signedInAs() === null) {
         this.store.clear();
-        void this.router.navigateByUrl('/account');
+        void this.router.navigateByUrl('/');
       }
     });
   }
@@ -39,9 +38,5 @@ export class ProductShell {
       this.addingProject.set(false);
       this.loading.run(this.store.select(project));
     }
-  }
-
-  protected signOut(): void {
-    this.leaving.run(this.api.signOut());
   }
 }

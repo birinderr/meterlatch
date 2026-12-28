@@ -1,4 +1,6 @@
-<h1>Playground</h1>
+<header class="page-intro">
+  <p class="eyebrow">Real requests</p>
+  <h1>Playground</h1>
 @if (store.guest()) {
   <p class="lead">
     These buttons send real requests for the sample customer. The allowance is 3 document analyses
@@ -10,6 +12,7 @@
     {{ meterKey() || 'a meter' }}. They use a key that stays on the server. The quota still applies.
   </p>
 }
+</header>
 
 @if (!ready()) {
   <div class="notice" role="status">

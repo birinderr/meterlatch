@@ -73,8 +73,10 @@ function page<T>(items: T[]) {
 
 describe('Product setup', () => {
   const signedInAs = signal<string | null>(null);
+  const guest = signal(false);
   const api = {
     signedInAs,
+    guest,
     registrationEnabled: vi.fn(),
     signIn: vi.fn(),
     signOut: vi.fn(),
@@ -422,7 +424,11 @@ describe('Product setup', () => {
     expect(root.textContent).toContain('Docs API');
     await press('Sign out');
 
-    await vi.waitFor(() => expect(root.querySelector('h1')?.textContent).toContain('Sign in'));
-    expect(root.textContent).not.toContain('Docs API');
+    await vi.waitFor(() =>
+      expect(root.querySelector('h1')?.textContent).toContain('their plan allows'),
+    );
+    expect(root.textContent).not.toContain('Signed in as');
+    expect(root.textContent).not.toContain('Name your product');
+    expect(root.textContent).toContain('Try live demo');
   });
 });

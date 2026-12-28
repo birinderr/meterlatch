@@ -1,8 +1,11 @@
-<h1>Connect your app</h1>
-<p class="lead">
-  Your app asks MeterLatch before each piece of work. MeterLatch counts it, or says the customer has
-  reached their limit.
-</p>
+<header class="page-intro">
+  <p class="eyebrow">Your own server</p>
+  <h1>Connect your app</h1>
+  <p class="lead">
+    Your app asks MeterLatch before each piece of work. MeterLatch counts it, or says the customer has
+    reached their limit.
+  </p>
+</header>
 
 @if (created(); as fresh) {
   <section class="card stack" data-testid="new-key">
@@ -92,8 +95,10 @@
       <label for="key-label">Name</label>
       <input id="key-label" formControlName="label" placeholder="Production server" />
     </div>
-    <label><input type="checkbox" formControlName="admit" /> Check and count usage</label>
-    <label><input type="checkbox" formControlName="read" /> Read how much is left</label>
+    <div class="check-list">
+      <label><input type="checkbox" formControlName="admit" /> Check and count usage</label>
+      <label><input type="checkbox" formControlName="read" /> Read how much is left</label>
+    </div>
     <div class="field">
       <label for="key-expiry">Ends</label>
       <select id="key-expiry" formControlName="expiresInDays">

@@ -1,56 +1,109 @@
-<section class="hero landing">
-  <div class="hero-text">
-    <p class="eyebrow">Usage limits for the apps you build</p>
-    <h1>Let each customer use what their plan allows, and stop the next request when it is used up.</h1>
-    <p class="lead">
-      MeterLatch counts the work your product does for each customer. When someone has used their
-      monthly amount, the next request is refused. A request sent twice is counted once.
-    </p>
-    <div class="actions">
-      <a class="button button-large" routerLink="/account">Get started</a>
-      <button
-        type="button"
-        class="button button-large"
-        [disabled]="!liveReady() || starting.busy()"
-        (click)="tryLive()"
-      >
-        {{ starting.busy() ? 'Starting your visit' : 'Try live demo' }}
-      </button>
-      <a class="button button-quiet" routerLink="/account">Sign in</a>
-    </div>
-    @if (starting.problem(); as problem) {
-      <p class="form-error" role="alert">{{ problem }}</p>
-    }
-    @if (checked() && !liveReady()) {
-      <div class="notice notice-bad" role="status" data-testid="landing-offline">
-        <p>
-          <strong>OFFLINE SIMULATION.</strong> The live system is not reachable, so a real visit
-          cannot start. The stories below are a simulation in your browser, not live data.
+@if (api.signedInAs(); as who) {
+  <section class="hero landing">
+    <div class="hero-text">
+      @if (api.guest()) {
+        <p class="eyebrow">Guest visit</p>
+        <h1>Your visit is already open.</h1>
+        <p class="lead">
+          This workspace is temporary. You can send real requests, then see what was counted. It
+          disappears when the visit ends.
         </p>
-        <button type="button" class="button-quiet" (click)="check()">Retry live</button>
-        <a routerLink="/stories">Open the stories</a>
+        <div class="actions">
+          <a class="button button-large" routerLink="/product/playground">Continue the visit</a>
+          <a class="button button-quiet" routerLink="/product">See the overview</a>
+        </div>
+      } @else {
+        <p class="eyebrow">Signed in</p>
+        <h1>Welcome back.</h1>
+        <p class="lead">
+          You are signed in as {{ who }}. This is your own product, not a guest visit. Open it to
+          set limits, connect your app, and see usage.
+        </p>
+        <div class="actions">
+          <a class="button button-large" routerLink="/product">Open your product</a>
+          <a class="button button-quiet" routerLink="/product/usage">See usage</a>
+        </div>
+      }
+    </div>
+    <app-hero-scene />
+  </section>
+} @else {
+  <section class="hero landing">
+    <div class="hero-text">
+      <p class="eyebrow">Usage limits for the apps you build</p>
+      <h1>Let each customer use what their plan allows, and stop the next request when it is used up.</h1>
+      <p class="lead">
+        MeterLatch counts the work your product does for each customer. When someone has used their
+        monthly amount, the next request is refused. A request sent twice is counted once.
+      </p>
+      <div class="actions">
+        <a class="button button-large" routerLink="/account">Get started</a>
+        <button
+          type="button"
+          class="button button-large"
+          [disabled]="!liveReady() || starting.busy()"
+          (click)="tryLive()"
+        >
+          {{ starting.busy() ? 'Starting your visit' : 'Try live demo' }}
+        </button>
+        <a class="button button-quiet" routerLink="/account">Sign in</a>
       </div>
-    } @else if (!checked() && checking()) {
-      <p class="hint" role="status">Checking whether the live system is awake</p>
-    }
-    <p class="hint">
-      A visit needs no account. It is a real workspace that expires, and it cannot see anyone else.
-      <a routerLink="/stories">Or read the five stories</a>.
-    </p>
-  </div>
-</section>
+      @if (starting.problem(); as problem) {
+        <p class="form-error" role="alert">{{ problem }}</p>
+      }
+      @if (checked() && !liveReady()) {
+        <div class="notice notice-bad" role="status" data-testid="landing-offline">
+          <p>
+            <strong>OFFLINE SIMULATION.</strong> The live system is not reachable, so a real visit
+            cannot start. The stories are a simulation in your browser, not live data.
+          </p>
+          <button type="button" class="button-quiet" (click)="check()">Retry live</button>
+          <a routerLink="/stories">Open the stories</a>
+        </div>
+      } @else if (!checked() && checking()) {
+        <p class="hint" role="status">Checking whether the live system is awake</p>
+      }
+      <p class="hint">
+        A visit needs no account. It is a real workspace that expires, and it cannot see anyone else.
+        <a routerLink="/stories">Or read the five stories</a>.
+      </p>
+    </div>
+    <app-hero-scene />
+  </section>
 
-<section class="landing-points" aria-label="What you can try">
-  <article class="card">
-    <h2>A plan is a promise</h2>
-    <p>You choose what to count, and how much each plan allows in a month.</p>
-  </article>
-  <article class="card">
-    <h2>The limit is enforced</h2>
-    <p>Your app asks before each piece of work. Extra requests are refused, not guessed.</p>
-  </article>
-  <article class="card">
-    <h2>The records catch up</h2>
-    <p>Accepted work is written down. If a record is late, you can see it and replay it once.</p>
-  </article>
-</section>
+  <section class="visit-steps" aria-labelledby="visit-heading">
+    <h2 id="visit-heading">A live visit, in three steps</h2>
+    <ol>
+      <li class="card">
+        <span class="step-number">1</span>
+        <h3>Open a real workspace</h3>
+        <p>Try live demo creates Docs API, a Free plan of 3 analyses, and one sample customer.</p>
+      </li>
+      <li class="card">
+        <span class="step-number">2</span>
+        <h3>Send a real request</h3>
+        <p>The playground asks the same service a customer's app would ask. The allowance is real.</p>
+      </li>
+      <li class="card">
+        <span class="step-number">3</span>
+        <h3>See what was counted</h3>
+        <p>Usage shows what was allowed. Records show whether the books caught up.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="landing-points" aria-label="What you can try">
+    <article class="card">
+      <h2>A plan is a promise</h2>
+      <p>You choose what to count, and how much each plan allows in a month.</p>
+    </article>
+    <article class="card">
+      <h2>The limit is enforced</h2>
+      <p>Your app asks before each piece of work. Extra requests are refused, not guessed.</p>
+    </article>
+    <article class="card">
+      <h2>The records catch up</h2>
+      <p>Accepted work is written down. If a record is late, you can see it and replay it once.</p>
+    </article>
+  </section>
+}

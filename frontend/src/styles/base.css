@@ -235,6 +235,17 @@ nav a.active {
   color: var(--muted);
 }
 
+.site-header .session-status {
+  flex: 0 1 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-header .button-quiet {
+  margin-left: auto;
+}
+
 /* Shared content */
 
 .lead {

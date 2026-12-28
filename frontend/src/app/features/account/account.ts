@@ -26,6 +26,9 @@ export class Account {
   });
 
   constructor() {
+    if (this.api.signedInAs() !== null) {
+      void this.router.navigateByUrl('/product');
+    }
     this.lookup.run(this.api.registrationEnabled(), (enabled) =>
       this.registrationEnabled.set(enabled),
     );

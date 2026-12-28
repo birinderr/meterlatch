@@ -1,5 +1,8 @@
-<h1>Usage</h1>
-<p class="lead">How much your customers have used, and how close they are to their limits.</p>
+<header class="page-intro">
+  <p class="eyebrow">This month</p>
+  <h1>Usage</h1>
+  <p class="lead">How much your customers have used, and how close they are to their limits.</p>
+</header>
 
 @if (store.meters().length === 0) {
   <p class="card empty">
@@ -97,13 +100,15 @@
 
     <section>
       <h2>Requests</h2>
-      <div class="field filters">
-        <label for="request-status">Show</label>
-        <select id="request-status" #filter (change)="setStatus(filter.value)">
-          <option value="">All requests</option>
-          <option value="ACCEPTED">Allowed</option>
-          <option value="QUOTA_EXCEEDED">Refused at the limit</option>
-        </select>
+      <div class="filters">
+        <div class="field">
+          <label for="request-status">Show</label>
+          <select id="request-status" #filter (change)="setStatus(filter.value)">
+            <option value="">All requests</option>
+            <option value="ACCEPTED">Allowed</option>
+            <option value="QUOTA_EXCEEDED">Refused at the limit</option>
+          </select>
+        </div>
       </div>
       @if (shown.requests.items.length > 0) {
         <div class="table-wrap">

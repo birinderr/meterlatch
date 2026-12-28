@@ -45,8 +45,11 @@ export class ControlApi {
   /** Kept in memory only, so closing or reloading the tab signs out. */
   private token = '';
   private readonly signedInState = signal<string | null>(null);
-  /** Email of the signed-in person, or null. */
+  private readonly guestState = signal(false);
+  /** Email of the signed-in person, or null. A guest visit uses the label "Guest visit". */
   readonly signedInAs = this.signedInState.asReadonly();
+  /** True only for a visit that started without an account. */
+  readonly guest = this.guestState.asReadonly();
 
   registrationEnabled(): Observable<boolean> {
     return this.send<{ registrationEnabled: boolean }>('GET', '/auth/config').pipe(
@@ -59,6 +62,7 @@ export class ControlApi {
       timeout(REQUEST_TIMEOUT_MS),
       tap((session) => {
         this.token = session.token;
+        this.guestState.set(false);
         this.signedInState.set(session.email);
       }),
     );
@@ -70,6 +74,7 @@ export class ControlApi {
       timeout(REQUEST_TIMEOUT_MS),
       tap((session) => {
         this.token = session.token;
+        this.guestState.set(true);
         this.signedInState.set('Guest visit');
       }),
     );
@@ -306,6 +311,7 @@ export class ControlApi {
 
   private forget(): void {
     this.token = '';
+    this.guestState.set(false);
     this.signedInState.set(null);
   }
 }

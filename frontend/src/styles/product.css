@@ -4,14 +4,58 @@
   max-width: 34rem;
 }
 
-.landing-points {
+.page-intro {
+  margin-bottom: 1.5rem;
+}
+
+.page-intro .lead {
+  max-width: 42rem;
+  margin-bottom: 0;
+}
+
+.landing-points,
+.visit-steps ol {
   display: grid;
   gap: 1rem;
-  margin-top: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visit-steps {
+  margin: 1rem 0 2rem;
+}
+
+.visit-steps h2 {
+  margin-bottom: 1rem;
+}
+
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+
+.next-step {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  border-color: var(--accent);
+}
+
+.next-step .button {
+  justify-self: start;
 }
 
 @media (min-width: 48rem) {
-  .landing-points {
+  .landing-points,
+  .visit-steps ol {
     grid-template-columns: repeat(3, 1fr);
   }
 }
@@ -26,7 +70,8 @@
   margin: 0;
 }
 
-.stack .field input {
+.stack .field input,
+.stack .field select {
   width: 100%;
 }
 
@@ -35,7 +80,23 @@
 }
 
 .product-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 2rem;
+}
+
+.product-nav a {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  border-bottom-width: 1px;
+}
+
+.product-nav a.active {
+  border-color: var(--accent);
+  background: rgb(255 184 77 / 12%);
 }
 
 .checklist {
@@ -93,13 +154,6 @@ app-draft-editor {
 
 .limit-row .fields {
   margin: 0;
-}
-
-.limit-row input[type='checkbox'] {
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--accent);
-  vertical-align: -0.125rem;
 }
 
 .code-block {
