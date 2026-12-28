@@ -35,3 +35,8 @@ coverage/
 
 # Docker volumes (if bind-mounted locally)
 infra/data/
+
+# Hosted Kafka trust material, if downloaded locally
+*.crt
+*.key
+truststore.jks

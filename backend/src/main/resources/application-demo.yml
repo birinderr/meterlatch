@@ -1,6 +1,18 @@
 # Guest demo in one process: API, outbox relay, and consumer. No local API key is seeded.
+# Sized for a small free host. TLS ends at the host, so forwarded headers decide Secure cookies.
+server:
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+
 meterlatch:
   guest:
     enabled: true
   demo:
     enabled: true
+  relay:
+    batch-size: 10
