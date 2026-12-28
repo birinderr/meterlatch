@@ -2,7 +2,7 @@
 
 Distributed usage metering and quota enforcement. This repository is being built in approved phases.
 
-**Current status:** Version 2, Phase 4. A visitor can try a real product without an account, send live requests in the playground, and then see the same usage, alerts, and records a signed-in developer sees. Developers can still set up their own product. The five stories and the v1 API are still here.
+**Current status:** Version 2, Phase 5 in progress. A visitor can try a real product without an account, send live requests in the playground, and then see the same usage, alerts, and records a signed-in developer sees. Developers can still set up their own product. The five stories and the v1 API are still here. GitHub Actions runs the backend, client, example, and website tests.
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. The Angular app lets a visitor try all of this in a temporary tenant without signing up.
 
@@ -187,6 +187,10 @@ npm run build
 Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and require a running Docker daemon.
 
 `verify` also writes a JaCoCo coverage report for unit and integration tests to `backend/target/site/jacoco/index.html`.
+
+GitHub Actions runs the same backend, Java client, DocAPI, and website checks on every push.
+
+A local admission load test is in `scripts/load_test.py`. The measured laptop results are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Design notes for this phase
 
