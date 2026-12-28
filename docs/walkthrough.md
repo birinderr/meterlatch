@@ -1,8 +1,8 @@
 # Local walkthrough
 
-These pictures were taken from the local site on 28 December 2026. They are not a hosted demo. A guest visit was opened with **Try live demo**, then one playground request was sent.
+These pictures were taken from the local site on 28 December 2026. A guest visit was opened with **Try live demo**, then one playground request was sent. The same flow is live at [https://meterlatch.vercel.app](https://meterlatch.vercel.app).
 
-There is no video file in the repository. The same flow can be repeated at [http://localhost:4200](http://localhost:4200) after the local start in the README.
+There is no video file in the repository. The local site is [http://localhost:4200](http://localhost:4200) after the local start in the README.
 
 ## Home
 

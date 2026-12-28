@@ -4,7 +4,7 @@ Manage customer usage allowances and enforce quotas inside your application usin
 
 A developer creates a product, defines what to count, publishes plans, registers customers, and asks MeterLatch before each piece of work. MeterLatch admits the work or refuses it when the monthly quota or the short-window rate limit is used up. A visitor can try the same product in a temporary guest workspace.
 
-**Current status:** Version 2, Phase 5 in progress. The product runs locally. There is no public hosted demo yet. The exact hosting blocker is in [docs/hosting.md](docs/hosting.md).
+**Current status:** Version 2 is hosted. The website is [https://meterlatch.vercel.app](https://meterlatch.vercel.app). Hosting details and free-tier limits are in [docs/hosting.md](docs/hosting.md).
 
 PostgreSQL is authoritative for the hard monthly quota. Redis is authoritative for the short-window distributed rate limit. Kafka carries accepted usage to the metering ledger. Units are counted when a request is accepted, before the caller's own work runs.
 
@@ -204,7 +204,9 @@ A local admission load test is in `scripts/load_test.py`. The measured laptop re
 
 ## Hosted demo
 
-There is no public URL. Hosting needs free accounts that have not been provided, and Aiven's free Kafka tier is scheduled to end on 16 January 2027. See [docs/hosting.md](docs/hosting.md). Until a live host exists, use the local site. If the API is down, the website labels the stories as an offline simulation.
+The public site is [https://meterlatch.vercel.app](https://meterlatch.vercel.app). The API is [https://meterlatch-api.onrender.com](https://meterlatch-api.onrender.com). The website rewrites `/api` and `/actuator` to that API, so the browser stays on one origin. Registration is closed. A visitor can use **Try live demo**.
+
+The free hosts can sleep or pause. See [docs/hosting.md](docs/hosting.md). If the API is down, the website labels the stories as an offline simulation.
 
 ## Architecture
 
