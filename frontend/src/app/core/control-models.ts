@@ -7,6 +7,12 @@ export interface SignedIn {
   expiresAt: string;
 }
 
+export interface CurrentSession {
+  userId: string;
+  email: string;
+  guest: boolean;
+}
+
 /** A visit with no account. The starter product is already set up. */
 export interface GuestSession extends SignedIn {
   workspaceId: string;

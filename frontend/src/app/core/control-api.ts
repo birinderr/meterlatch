@@ -1,11 +1,12 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, finalize, map, Observable, tap, throwError, timeout } from 'rxjs';
+import { catchError, finalize, map, Observable, of, switchMap, tap, throwError, timeout } from 'rxjs';
 import {
   Assignment,
   AuditEntry,
   BooksReport,
   CreatedKey,
+  CurrentSession,
   Customer,
   DayUsage,
   GuestSession,
@@ -35,6 +36,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** The server's maximum. Projects, meters and plans are capped well below it. */
 const MAX_PAGE_SIZE = 100;
 export const CUSTOMER_PAGE_SIZE = 20;
+const WITH_SESSION = { withCredentials: true };
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
@@ -42,14 +44,33 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 export class ControlApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${inject(API_BASE_URL)}/api/v2`;
-  /** Kept in memory only, so closing or reloading the tab signs out. */
-  private token = '';
   private readonly signedInState = signal<string | null>(null);
   private readonly guestState = signal(false);
   /** Email of the signed-in person, or null. A guest visit uses the label "Guest visit". */
   readonly signedInAs = this.signedInState.asReadonly();
   /** True only for a visit that started without an account. */
   readonly guest = this.guestState.asReadonly();
+
+  /** Asks the server who the cookie belongs to, so a reload can keep the person signed in. */
+  restore(): Observable<void> {
+    return this.http
+      .get(`${this.baseUrl}/auth/config`, WITH_SESSION)
+      .pipe(
+        timeout(REQUEST_TIMEOUT_MS),
+        catchError(() => of(null)),
+        switchMap(() =>
+          this.http.get<CurrentSession>(`${this.baseUrl}/auth/me`, WITH_SESSION).pipe(
+            timeout(REQUEST_TIMEOUT_MS),
+            tap((session) => this.accept(session)),
+            catchError(() => {
+              this.forget();
+              return of(null);
+            }),
+          ),
+        ),
+        map(() => undefined),
+      );
+  }
 
   registrationEnabled(): Observable<boolean> {
     return this.send<{ registrationEnabled: boolean }>('GET', '/auth/config').pipe(
@@ -58,22 +79,22 @@ export class ControlApi {
   }
 
   signIn(action: 'login' | 'register', email: string, password: string): Observable<SignedIn> {
-    return this.http.post<SignedIn>(`${this.baseUrl}/auth/${action}`, { email, password }).pipe(
-      timeout(REQUEST_TIMEOUT_MS),
-      tap((session) => {
-        this.token = session.token;
-        this.guestState.set(false);
-        this.signedInState.set(session.email);
-      }),
-    );
+    return this.http
+      .post<SignedIn>(`${this.baseUrl}/auth/${action}`, { email, password }, WITH_SESSION)
+      .pipe(
+        timeout(REQUEST_TIMEOUT_MS),
+        tap((session) => {
+          this.guestState.set(false);
+          this.signedInState.set(session.email);
+        }),
+      );
   }
 
-  /** Starts a visit with no account. The token stays in memory, like a signed-in session. */
+  /** Starts a visit with no account. The session cookie is what survives a reload. */
   startGuest(): Observable<GuestSession> {
-    return this.http.post<GuestSession>(`${this.baseUrl}/guest/sessions`, {}).pipe(
+    return this.http.post<GuestSession>(`${this.baseUrl}/guest/sessions`, {}, WITH_SESSION).pipe(
       timeout(REQUEST_TIMEOUT_MS),
-      tap((session) => {
-        this.token = session.token;
+      tap(() => {
         this.guestState.set(true);
         this.signedInState.set('Guest visit');
       }),
@@ -295,22 +316,25 @@ export class ControlApi {
   }
 
   private send<T>(method: Method, requestPath: string, body?: unknown): Observable<T> {
-    const headers: Record<string, string> = this.token
-      ? { Authorization: `Bearer ${this.token}` }
-      : {};
-    return this.http.request<T>(method, `${this.baseUrl}${requestPath}`, { body, headers }).pipe(
-      timeout(REQUEST_TIMEOUT_MS),
-      catchError((error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.forget();
-        }
-        return throwError(() => error);
-      }),
-    );
+    return this.http
+      .request<T>(method, `${this.baseUrl}${requestPath}`, { body, ...WITH_SESSION })
+      .pipe(
+        timeout(REQUEST_TIMEOUT_MS),
+        catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.forget();
+          }
+          return throwError(() => error);
+        }),
+      );
+  }
+
+  private accept(session: CurrentSession): void {
+    this.guestState.set(session.guest);
+    this.signedInState.set(session.guest ? 'Guest visit' : session.email);
   }
 
   private forget(): void {
-    this.token = '';
     this.guestState.set(false);
     this.signedInState.set(null);
   }

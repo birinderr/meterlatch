@@ -117,6 +117,73 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aSessionCookieSurvivesWithoutTheAuthorizationHeader() throws Exception {
+        var cookies = new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL);
+        var client = java.net.http.HttpClient.newBuilder().cookieHandler(cookies).build();
+        client.send(
+                java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:" + port + "/api/v2/auth/config"))
+                        .GET()
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        String csrf = cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> "XSRF-TOKEN".equals(cookie.getName()))
+                .map(java.net.HttpCookie::getValue)
+                .findFirst()
+                .orElseThrow();
+        String email = "cookie-" + UUID.randomUUID() + "@example.com";
+        var registered = client.send(
+                java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:" + port + REGISTER))
+                        .header("Content-Type", "application/json")
+                        .header("X-XSRF-TOKEN", csrf)
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                                Operator.credentials(email, Operator.PASSWORD)))
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+
+        assertThat(registered.statusCode()).isEqualTo(201);
+        assertThat(registered.headers().allValues("Set-Cookie").toString()).contains("ml_session=");
+        assertThat(registered.headers().allValues("Set-Cookie").toString()).contains("HttpOnly");
+
+        var me = client.send(
+                java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:" + port + ME))
+                        .GET()
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(mapper.readTree(me.body()).get("email").asString()).isEqualTo(email);
+        assertThat(mapper.readTree(me.body()).get("guest").asBoolean()).isFalse();
+        assertThat(cookies.getCookieStore().getCookies().stream().map(java.net.HttpCookie::getName))
+                .contains("XSRF-TOKEN");
+
+        var refused = client.send(
+                java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:" + port + "/api/v2/workspaces"))
+                        .header("Content-Type", "application/json")
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"name\":\"Acme\"}"))
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(refused.statusCode()).isEqualTo(403);
+
+        String csrfAfterMe = cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> "XSRF-TOKEN".equals(cookie.getName()))
+                .map(java.net.HttpCookie::getValue)
+                .findFirst()
+                .orElseThrow();
+        var created = client.send(
+                java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create("http://localhost:" + port + "/api/v2/workspaces"))
+                        .header("Content-Type", "application/json")
+                        .header("X-XSRF-TOKEN", csrfAfterMe)
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"name\":\"Acme\"}"))
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(created.statusCode()).isEqualTo(201);
+    }
+
+    @Test
     void aDisabledAccountLosesItsOpenSessions() {
         Operator operator = Operator.register(mapper, port);
         jdbcClient.sql("UPDATE control.users SET status = 'DISABLED' WHERE email = :email")

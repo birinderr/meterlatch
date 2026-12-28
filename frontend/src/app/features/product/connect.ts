@@ -5,7 +5,6 @@ import { switchMap, tap } from 'rxjs';
 import { Action } from '../../core/action';
 import { ControlApi } from '../../core/control-api';
 import { CreatedKey, KeyScope, ProjectKey } from '../../core/control-models';
-import { API_BASE_URL } from '../../core/live-backend';
 import { ProductStore } from '../../core/product-store';
 import { StatusBadge } from '../../shared/status-badge';
 
@@ -19,7 +18,7 @@ const SCOPE_NAMES: Record<KeyScope, string> = { ADMIT: 'Check and count', READ: 
 export class Connect {
   private readonly api = inject(ControlApi);
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly apiUrl = inject(API_BASE_URL);
+  private readonly apiUrl = 'http://localhost:8080';
   protected readonly store = inject(ProductStore);
   protected readonly creating = new Action();
   protected readonly revoking = new Action();

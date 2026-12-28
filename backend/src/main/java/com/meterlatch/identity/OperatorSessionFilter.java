@@ -33,18 +33,30 @@ class OperatorSessionFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith(BEARER_PREFIX)) {
-            String token = header.substring(BEARER_PREFIX.length()).trim();
-            if (!token.isEmpty() && token.length() <= MAX_TOKEN_LENGTH) {
-                authService.authenticate(token).ifPresent(operator ->
-                        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                                operator,
-                                null,
-                                AuthorityUtils.createAuthorityList("ROLE_OPERATOR")
-                        )));
-            }
+        String token = bearer(request);
+        if (token == null) {
+            token = SessionCookie.read(request);
+        }
+        if (token != null) {
+            authService.authenticate(token).ifPresent(operator ->
+                    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                            operator,
+                            null,
+                            AuthorityUtils.createAuthorityList("ROLE_OPERATOR")
+                    )));
         }
         filterChain.doFilter(request, response);
+    }
+
+    private static String bearer(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
+            return null;
+        }
+        String token = header.substring(BEARER_PREFIX.length()).trim();
+        if (token.isEmpty() || token.length() > MAX_TOKEN_LENGTH) {
+            return null;
+        }
+        return token;
     }
 }

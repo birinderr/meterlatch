@@ -16,7 +16,7 @@ import {
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
   providedIn: 'root',
-  factory: () => 'http://localhost:8080',
+  factory: () => '',
 });
 
 const PROBE_TIMEOUT_MS = 5_000;

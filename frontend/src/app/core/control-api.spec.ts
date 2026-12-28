@@ -26,20 +26,47 @@ describe('ControlApi', () => {
 
   function signIn(): void {
     api.signIn('login', 'a@example.com', 'secret password').subscribe();
-    http
-      .expectOne(`${BASE}/auth/login`)
-      .flush({ token: 'mls_secret', email: 'a@example.com', expiresAt: '2026-01-01T00:00:00Z' });
+    const login = http.expectOne(`${BASE}/auth/login`);
+    expect(login.request.withCredentials).toBe(true);
+    login.flush({ token: 'mls_secret', email: 'a@example.com', expiresAt: '2026-01-01T00:00:00Z' });
   }
 
-  it('sends the session token after signing in and keeps it out of browser storage', () => {
+  it('sends the session cookie after signing in and keeps the token out of browser storage', () => {
     signIn();
     api.workspaces().subscribe();
 
     const request = http.expectOne(`${BASE}/workspaces`);
-    expect(request.request.headers.get('Authorization')).toBe('Bearer mls_secret');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush([]);
     expect(api.signedInAs()).toBe('a@example.com');
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('mls_secret');
+  });
+
+  it('restores a signed-in person from the session cookie', () => {
+    api.restore().subscribe();
+    http.expectOne(`${BASE}/auth/config`).flush({ registrationEnabled: true });
+    http.expectOne(`${BASE}/auth/me`).flush({
+      userId: 'u1',
+      email: 'a@example.com',
+      guest: false,
+    });
+
+    expect(api.signedInAs()).toBe('a@example.com');
+    expect(api.guest()).toBe(false);
+  });
+
+  it('restores a guest visit from the session cookie', () => {
+    api.restore().subscribe();
+    http.expectOne(`${BASE}/auth/config`).flush({ registrationEnabled: true });
+    http.expectOne(`${BASE}/auth/me`).flush({
+      userId: 'g1',
+      email: 'guest-g1@guest.invalid',
+      guest: true,
+    });
+
+    expect(api.signedInAs()).toBe('Guest visit');
+    expect(api.guest()).toBe(true);
   });
 
   it('signs out here when the server no longer accepts the session', () => {

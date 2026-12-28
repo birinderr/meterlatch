@@ -36,7 +36,7 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:4200](http://localhost:4200). The API allows browser requests from this origin only; set `METERLATCH_ALLOWED_ORIGINS` to change it.
+Open [http://localhost:4200](http://localhost:4200). The website sends `/api` and `/actuator` to the local API, so the browser stays on one site and can keep the session cookie. Direct API calls from another origin are still limited to `METERLATCH_ALLOWED_ORIGINS`.
 
 | Screen | What it shows |
 | --- | --- |
@@ -203,7 +203,7 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 ### Accounts and product setup
 
 - The new tables are in a separate `control` schema, added by migration `V4`. No v1 table was changed.
-- Passwords are stored as BCrypt hashes. Sessions are random tokens that last 12 hours; only the token's hash is stored, and the browser keeps the token in memory, so reloading the page signs out.
+- Passwords are stored as BCrypt hashes. Sessions are random tokens that last 12 hours; only the token's hash is stored. The browser keeps the token in an HttpOnly cookie, so a reload stays signed in. Script on the page cannot read the cookie. A change from the browser also needs the CSRF cookie.
 - Sign-in is limited to 10 attempts per account in 15 minutes, plus a shared limit. Someone who knows an email address can therefore block its new sign-ins for a while; sessions already open keep working. There is no per-IP limit.
 - People's sessions work only on `/api/v2`, and v1 API keys only on `/api/v1`.
 - Another user's workspace answers `404`, the same as one that does not exist. A viewer can read but gets `403` on changes.
@@ -250,7 +250,7 @@ Integration tests use Testcontainers for PostgreSQL, Redis, and Kafka and requir
 ### Guest visits and the playground
 
 - A guest visit is a real workspace of type `GUEST`, added by migration `V7`. It is not the v1 demo tenant. The same meters, plans, quota, rate limit, and records apply.
-- The visit uses an ordinary session token, kept in memory. The guest user cannot create a second workspace, and the caps are enforced on the server.
+- The visit uses an ordinary session cookie. The guest user cannot create a second workspace, and the caps are enforced on the server. A reload keeps the visit until it expires or the person signs out.
 - Playground requests do not put a project key in the browser. The server admits them with a key whose secret is never returned, through the same admission service as a customer's app. A signed-in owner can use the same playground on their own product.
 - Holding a record back only delays that guest's own outbox row. Letting it through publishes the original event. A late event cannot recreate a guest workspace after cleanup has deleted it.
 - Migration `V8` records which product a playground attempt belongs to.
